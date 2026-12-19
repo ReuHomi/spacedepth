@@ -21,6 +21,14 @@ All functions are `#[total]`: each one returns, and no input that meets its `req
 | `offsets_chain` | — | true exactly when the offsets go up from 0 to `end` | — |
 | `is_csr` (C5) | — | true exactly when the input is a graph in CSR form | — |
 | `depths` (C2) | `is_csr`, fewer than 2^32 offsets, source is a vertex | one depth for each vertex; the source has depth 0; `specs.IsBfsLabel`: the depths are a breadth-first labelling (see below); each reached depth is less than the number of vertices | `e <= end`: fails; no `left -= 1`: fails; `level + 2`: fails; no `next += 1`: fails |
+| `diamond` (D_k) | 3 ≤ k ≤ 2^32 | never NaN; None only if a step is not finite | no `is_finite` checks: fails |
+| `ratio` | — | never NaN; None if den is 0 or a number is above 2^53 | — |
+| `real_relative_asymmetry` (RRA) | TD < 2^63, k ≤ 2^32 | never NaN; None where RA is not defined | — |
+| `integration_hh` | TD < 2^63, k ≤ 2^32 | never NaN; None where RA is not defined or is 0 | — |
+
+The float functions prove that they never give a NaN and never panic. They do not prove how close
+the float is to the exact value: that is checked by tests. On gallery_nolinks the Rattle floats are
+equal to the Python reference on MD, L, RA and RRA, and within 2.3e-16 (relative) on Integration [HH].
 
 `specs.IsBfsLabel` has four parts. (1) The source has depth 0. (2) Only the source has depth 0.
 (3) For each edge (u, w) from a reached u at depth a, w is reached at a depth of at most a + 1.
@@ -39,7 +47,7 @@ each loop ends (each has a measure), and the counter `left` is the number of unr
 
 | Claim | Where it will be | State |
 |---|---|---|
-| The float layer (D_k, RRA, Integration [HH]) | M1, CLI | Not written. Float results will be checked by tests against the Python reference, not proved exact. |
+| How close the floats are to the exact values | float layer | Not proved; checked by tests against the Python reference and depthmapX. |
 | The command-line tool (reading files, writing CSV) | M1 | Not written. |
 
 ## 3. Axioms

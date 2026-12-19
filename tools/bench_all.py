@@ -46,9 +46,7 @@ def main(cli, work, *plans):
         b = [run([bench, csr], ours)[0] for _ in range(3)]
         d = [run([cli, "-f", os.path.join(plan, "prep.graph"), "-o", os.path.join(work, name + ".vga.graph"),
                   "-m", "VGA", "-vm", "visibility", "-vg", "-vr", "n"])[0] for _ in range(3)]
-        out = os.path.join(work, name + ".csv")
-        subprocess.run([sys.executable, os.path.join(HERE, "finish.py"), ours, out], check=True)
-        ok = subprocess.run([sys.executable, os.path.join(HERE, "compare.py"), out, os.path.join(plan, "data.csv")],
+        ok = subprocess.run([sys.executable, os.path.join(HERE, "compare.py"), ours, os.path.join(plan, "data.csv")],
                             capture_output=True, text=True)
         worst = max(float(line.split("max rel err")[1].split()[0]) for line in ok.stdout.splitlines() if "max rel err" in line)
         agree = ("all cells, max rel err %.1e" % worst) if ok.returncode == 0 else "FAILED"

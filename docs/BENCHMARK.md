@@ -16,8 +16,7 @@ Commands:
 
 ```
 python3 tools/to_csr.py oracle/gallery_nolinks/edges.txt g.csr
-bazel build //bench && bazel-bin/bench/bench g.csr > g.bench
-python3 tools/finish.py g.bench g.csv
+bazel build //bench && bazel-bin/bench/bench g.csr > g.csv
 python3 tools/compare.py g.csv oracle/gallery_nolinks/data.csv
 ```
 
@@ -54,9 +53,10 @@ into the offsets and targets. The CSR arrays themselves need 4 bytes for each di
    So the ratio (about 5.8 times) is an upper bound on the speed-up of the shared part, not a fair
    ratio. A fair test needs the same set of measures on both sides.
 2. **Three plans, one machine.** The plans are small (at most 7643 cells). Requirement N1 asks for one million cells.
-3. **The float layer is in Python.** `tools/finish.py` computes MD, RA, RRA and Integration [HH] from
-   the exact TD and k. Its time is not counted. The Rattle float layer is not written yet.
-4. **The I/O of the bench is not proved.** Only `kernel::is_csr`, `kernel::depths` and `kernel::totals` are.
+3. **The timings above were taken when the float layer was still in Python** (`tools/finish.py`, now
+   removed), so they count only TD and k. The float layer is now in the Rattle kernel and the bench
+   prints every column; it adds a few float operations for each vertex, far less than one search.
+4. **The I/O of the bench is not proved.** The kernel functions that it calls are.
 
 ## 4. Stability
 

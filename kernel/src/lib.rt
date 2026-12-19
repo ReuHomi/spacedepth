@@ -151,3 +151,88 @@ pub fn depths(offsets: &[usize], targets: &[u32], source: usize) -> Vec<u32>
     }
     depth
 }
+
+/// D_k, the relative asymmetry of the root of a diamond-shaped graph with k nodes
+/// (Krüger 1989, as given by Teklenburg et al. 1993, eq. 6):
+/// D_k = 2 (k (log2((k + 2) / 3) − 1) + 1) / ((k − 1)(k − 2)).
+///
+/// It never gives a NaN. Each step checks that its value is finite, and returns None if not;
+/// for 3 ≤ k ≤ 2^32 every value is finite, so None does not happen in practice.
+pub fn diamond(k: u64) -> Option<f64>
+    requires { (3 ≤ k) × (k ≤ 4294967296) }
+{
+    let kf = k as f64;
+    let l = ((kf + 2.0) / 3.0).log2();
+    if !l.is_finite() {
+        return None;
+    }
+    let a = l - 1.0;
+    if !a.is_finite() {
+        return None;
+    }
+    let b = kf * a;
+    if !b.is_finite() {
+        return None;
+    }
+    // b + 1, written as b − (−1). IEEE 754 gives the same result for both, and the proof
+    // library has its lemma for subtraction.
+    let c = b - (-1.0);
+    if !c.is_finite() {
+        return None;
+    }
+    let num = 2.0 * c;
+    let p = (k - 1) as f64;
+    let q = (k - 2) as f64;
+    if !p.is_finite() || !q.is_finite() {
+        return None;
+    }
+    let den = p * q;
+    if !den.is_finite() || den == 0.0 {
+        return None;
+    }
+    Some(num / den)
+}
+
+/// num / den as a float. None if den is 0, or if num or den is above 2^53, where a float
+/// can't hold every integer exactly.
+pub fn ratio(num: u64, den: u64) -> Option<f64> {
+    if den == 0 || num > 9007199254740992 || den > 9007199254740992 {
+        return None;
+    }
+    let x = num as f64;
+    let y = den as f64;
+    if !x.is_finite() || !y.is_finite() || y == 0.0 {
+        return None;
+    }
+    Some(x / y)
+}
+
+/// RRA = RA / D_k (Teklenburg et al. 1993, eq. 7). None where RA is not defined (k < 3).
+pub fn real_relative_asymmetry(td: u64, k: u64) -> Option<f64>
+    requires { (td < 9223372036854775808) × (k ≤ 4294967296) }
+{
+    let (num, den) = relative_asymmetry(td, k)?;
+    let ra = ratio(num, den)?;
+    let dk = diamond(k)?;
+    if !ra.is_finite() || !dk.is_finite() || dk == 0.0 {
+        return None;
+    }
+    Some(ra / dk)
+}
+
+/// Integration [HH] = 1 / RRA = D_k / RA, the convention of depthmapX (docs/SPEC.md, note 2).
+/// None where RA is not defined or is 0.
+pub fn integration_hh(td: u64, k: u64) -> Option<f64>
+    requires { (td < 9223372036854775808) × (k ≤ 4294967296) }
+{
+    let (num, den) = relative_asymmetry(td, k)?;
+    if num == 0 {
+        return None;
+    }
+    let ra = ratio(num, den)?;
+    let dk = diamond(k)?;
+    if !ra.is_finite() || !dk.is_finite() || ra == 0.0 {
+        return None;
+    }
+    Some(dk / ra)
+}

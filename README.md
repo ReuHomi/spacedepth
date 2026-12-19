@@ -225,8 +225,9 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Rattle kernel (totals, exact MD, L, RA) | Proved: `bazel build //kernel` passes, and a wrong body makes it fail. |
 | CSR graph check (C5: `is_csr`) | Proved. |
 | Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and each depth is the shortest-path distance (C2). |
-| Benchmark driver (`bench/`), reads CSR, prints TD and k | Works. Its I/O code is not proved. |
-| Command-line tool, float layer | Not started. |
+| Float layer (D_k, RRA, Integration [HH]) | Proved to never give a NaN. Accuracy checked by tests. |
+| Benchmark driver (`bench/`), reads CSR, prints all measures | Works. Its I/O code is not proved. |
+| Command-line tool for edge lists | Not started. |
 | Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
 
 What is proved, what is not, and what you must trust: [docs/VERIFICATION.md](docs/VERIFICATION.md).

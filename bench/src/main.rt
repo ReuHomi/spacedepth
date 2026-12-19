@@ -1,8 +1,10 @@
-//! `bench FILE`: reads a graph in CSR form and prints, for each vertex, `index,node_count,total_depth`.
+//! `bench FILE`: reads a graph in CSR form and prints, for each vertex,
+//! `index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh`.
 //!
 //! FILE holds whitespace-separated numbers: n, m, then n + 1 offsets, then m targets.
-//! The breadth-first search and the totals are the proved kernel. This file, the I/O around them,
-//! is not proved. It prints the time of the search to standard error, in nanoseconds.
+//! Every number comes from the proved kernel: the breadth-first search, the totals, the exact
+//! fractions MD, L and RA, and the float layer (D_k, RRA, Integration [HH]), which never gives a NaN.
+//! This file, the I/O around them, is not proved. An empty cell means that the measure is not defined. It prints the time of the search to standard error, in nanoseconds.
 
 use std::env;
 use std::fs;
@@ -29,6 +31,14 @@ fn numbers(bytes: &[u8]) -> Vec<u64> {
         out.push(value);
     }
     out
+}
+
+/// A CSV cell: the number, or nothing.
+fn cell(x: Option<f64>) -> String {
+    match x {
+        Some(value) => format!("{}", value),
+        None => String::new(),
+    }
 }
 
 #[unconfined]
@@ -68,11 +78,18 @@ fn main() {
     let time = start.elapsed();
     eprintln!("{}", time.as_nanos());
 
-    println!("index,node_count,total_depth");
+    println!("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh");
     let mut v = 0;
     while v < n {
         assert!(v < rows.len());
-        println!("{},{},{}", v, rows[v].1, rows[v].0);
+        let (td, k) = rows[v];
+        assert!(td < 9223372036854775808 && k <= 4294967296);
+        let md = kernel::mean_depth(td, k).and_then(|(a, b)| kernel::ratio(a, b));
+        let l = kernel::mean_shortest_path(td, k).and_then(|(a, b)| kernel::ratio(a, b));
+        let ra = kernel::relative_asymmetry(td, k).and_then(|(a, b)| kernel::ratio(a, b));
+        let rra = kernel::real_relative_asymmetry(td, k);
+        let ihh = kernel::integration_hh(td, k);
+        println!("{},{},{},{},{},{},{},{}", v, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh));
         v += 1;
     }
 }
