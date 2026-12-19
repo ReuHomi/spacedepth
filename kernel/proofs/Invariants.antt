@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.kernel.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, cluster_links-given
-from Rattle.kernel.specs use total_depth, node_count, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow
+from Rattle.kernel.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, cluster_links-given, totals_within-given, control-given
+from Rattle.kernel.specs use total_depth, node_count, total_depth_within, node_count_within, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow
 from native.List use get_elem?
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
@@ -102,4 +102,22 @@ cluster_links = record {
   loop-g-measure = λ now. now.end - now.g;
   loop-h = λ now. (length now.mark.old + 1 ≡ length now.offsets.now) × (now.hi ≤ length now.targets.now);
   loop-h-measure = λ now. now.hi - now.h;
+}
+
+-- As for totals: what is left, plus what is added, is the whole.
+abbrev pub totals_within {𝓁} : totals_within-given {𝓁, _}
+totals_within = record {
+  loop-d = λ now.
+    (now.td + total_depth_within now.r now.d-iterator ≡ total_depth_within now.r now.depth.now)
+    × (now.k + node_count_within now.r now.d-iterator ≡ node_count_within now.r now.depth.now)
+    × (length now.d-iterator ≤ length now.depth.now)
+    × (now.td ≤ (length now.depth.now - length now.d-iterator) * 4294967295)
+    × (now.k ≤ length now.depth.now - length now.d-iterator);
+}
+
+-- Control: the scan of v's run keeps its end below the number of targets.
+abbrev pub control {𝓁} : control-given {𝓁, _}
+control = record {
+  loop-e = λ now. now.hi ≤ length now.targets.now;
+  loop-e-measure = λ now. now.hi - now.e;
 }

@@ -1,0 +1,32 @@
+-- M2: with radius n (r = UNREACHED − 1, the largest depth of a reached vertex), the radius-limited
+-- measures are the global ones. Each depth is a u32, so it is at most UNREACHED.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set, length-set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.kernel.specs use unreached, all_below, total_depth, node_count, total_depth_within, node_count_within
+from Rattle.kernel.crate.proofs.Csr use and_parts
+
+pub radius_n_total_depth : (xs : List ℕ) → all_below (unreached + 1) xs ≡ true
+  → total_depth_within (unreached - 1) xs ≡ total_depth xs
+radius_n_total_depth [] h = grind
+radius_n_total_depth (d ∷ rest) h =
+  let p = and_parts (ltb d (unreached + 1)) (all_below (unreached + 1) rest) h in
+  grind (p.0, radius_n_total_depth rest p.1)
+
+pub radius_n_node_count : (xs : List ℕ) → all_below (unreached + 1) xs ≡ true
+  → node_count_within (unreached - 1) xs ≡ node_count xs
+radius_n_node_count [] h = grind
+radius_n_node_count (d ∷ rest) h =
+  let p = and_parts (ltb d (unreached + 1)) (all_below (unreached + 1) rest) h in
+  grind (p.0, radius_n_node_count rest p.1)

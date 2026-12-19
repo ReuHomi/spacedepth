@@ -105,3 +105,12 @@ Closed offsets targets depth u a = (w : ℕ) → Edge offsets targets u w
 abbrev pub ClosedBelow : List ℕ → List ℕ → List ℕ → ℕ → Type 0
 ClosedBelow offsets targets depth top = (u a : ℕ) → get_elem? depth u ≡ Some a → a < top
   → Closed offsets targets depth u a
+
+-- Radius-limited TD and k: only the reached vertices at depth r or less.
+abbrev pub total_depth_within : ℕ → List ℕ → ℕ
+total_depth_within r [] = 0
+total_depth_within r (d ∷ rest) = cond (not (eqb d unreached) && leb d r) d 0 + total_depth_within r rest
+
+abbrev pub node_count_within : ℕ → List ℕ → ℕ
+node_count_within r [] = 0
+node_count_within r (d ∷ rest) = cond (not (eqb d unreached) && leb d r) 1 0 + node_count_within r rest

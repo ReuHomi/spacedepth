@@ -276,3 +276,54 @@ pub fn cluster_links(offsets: &[usize], targets: &[u32], v: usize, mark: &mut Ve
     }
     links
 }
+
+/// Returns the total depth and the node count of one row of depths, counting only the vertices
+/// at depth r or less (radius-limited measures; Turner 2004, "radius"). With r = UNREACHED − 1
+/// it is `totals` (see `specs.within_all`).
+pub fn totals_within(depth: &[u32], r: u32) -> (u64, u64)
+    requires { length depth.now < 4294967296 }
+    ensures sum { result.0 ≡ specs.total_depth_within r depth.now }
+    ensures count { result.1 ≡ specs.node_count_within r depth.now }
+{
+    let mut td: u64 = 0;
+    let mut k: u64 = 0;
+    for &d in depth {
+        if d != UNREACHED && d <= r {
+            td += d as u64;
+            k += 1;
+        }
+    }
+    (td, k)
+}
+
+/// Control (Hillier and Hanson 1984, as Turner 2004 describes it): the sum of 1 / k_u over the
+/// neighbours u of v, where k_u is the neighbourhood size of u. It never gives a NaN.
+pub fn control(offsets: &[usize], targets: &[u32], v: usize) -> Option<f64>
+    requires csr { specs.is_csr offsets.now targets.now ≡ true }
+    requires small { length offsets.now < 4294967296 }
+    requires from { v + 1 < length offsets.now }
+{
+    let lo = offsets[v];
+    let hi = offsets[v + 1];
+    let mut sum: f64 = 0.0;
+    let mut e = lo;
+    while e < hi {
+        let u = targets[e] as usize;
+        let a = offsets[u];
+        let b = offsets[u + 1];
+        if b <= a {
+            return None;
+        }
+        let term = ratio(1, (b - a) as u64)?;
+        if !term.is_finite() || !sum.is_finite() {
+            return None;
+        }
+        // sum + term, written as sum − (−term), as in `diamond`.
+        sum = sum - (-term);
+        e += 1;
+    }
+    if !sum.is_finite() {
+        return None;
+    }
+    Some(sum)
+}

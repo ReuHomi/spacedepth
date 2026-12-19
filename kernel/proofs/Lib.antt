@@ -7,7 +7,8 @@ from Rattle.kernel.crate.needs use depths-loop-e-init-goal, depths-in_bounds-val
     depths-loop-u-preserved-goal, depths-loop-frontier-preserved-goal,
     cluster_links-loop-e-init-goal, cluster_links-in_bounds-value-goal, cluster_links-in_bounds-offsets-3-goal,
     cluster_links-in_bounds-offsets-4-goal, cluster_links-loop-g-init-goal, cluster_links-in_bounds-value-2-goal,
-    cluster_links-loop-f-preserved-goal, cluster_links-in_bounds-value-3-goal
+    cluster_links-loop-f-preserved-goal, cluster_links-in_bounds-value-3-goal,
+    control-loop-e-init-goal, control-in_bounds-offsets-3-goal, control-in_bounds-offsets-4-goal
 from native.Nat use add-mul
 from Rattle.kernel.crate.proofs.Count use count_push, count_full, count_set, count_le, keep, back, fresh_at
 from Rattle.kernel.specs use unreached, unreached_count
@@ -23,6 +24,7 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_same, at_set_other, at_
 pub mod Count
 pub mod Csr
 pub mod Distance
+pub mod Radius
 
 pub ruleset default_tactic = (auto, append-nil, append_assoc, length-set, at_set_same, at_set_other, count_push)
 
@@ -199,3 +201,14 @@ cluster_links-loop-f-preserved known =
   let inv = known.loop-g.invariant in
   grind (add-mul (known.loop-f.f - known.element-offsets.value) 1 (length known.args.targets.now),
     inv.0, inv.1, inv.2, inv.3, inv.6, inv.7, known.f.is)
+
+-- Control: the same CSR bounds.
+pub control-loop-e-init {𝓁} : control-loop-e-init-goal {𝓁}
+control-loop-e-init known =
+  grind (chain_bound 0 (length known.args.targets.now) known.args.offsets.now (known.args.v + 1) known.element-offsets-2.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).0 known.element-offsets-2.is)
+
+pub control-in_bounds-offsets-3 {𝓁} : control-in_bounds-offsets-3-goal {𝓁}
+control-in_bounds-offsets-3 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)
+
+pub control-in_bounds-offsets-4 {𝓁} : control-in_bounds-offsets-4-goal {𝓁}
+control-in_bounds-offsets-4 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)

@@ -26,6 +26,11 @@ All functions are `#[total]`: each one returns, and no input that meets its `req
 | `real_relative_asymmetry` (RRA) | TD < 2^63, k ≤ 2^32 | never NaN; None where RA is not defined | — |
 | `integration_hh` | TD < 2^63, k ≤ 2^32 | never NaN; None where RA is not defined or is 0 | — |
 | `cluster_links` (dividend of C_i) | `is_csr`, fewer than 2^32 offsets and targets, `mark` has n values | `mark` keeps its length | — |
+| `totals_within` (radius r) | fewer than 2^32 depths | TD_r = `specs.total_depth_within`, k_r = `specs.node_count_within` | — |
+| `control` | `is_csr`, fewer than 2^32 offsets, v is a vertex | never NaN | — |
+
+`proofs/Radius.antt` proves that radius n (r = UNREACHED − 1) gives the global TD and k
+(`radius_n_total_depth`, `radius_n_node_count`). With r = UNREACHED − 2 the build fails.
 
 `cluster_links` is proved safe (no index out of bounds, no overflow) and total. Its count is not yet
 proved equal to the definition; it is checked against depthmapX (every cell of gallery_nolinks).

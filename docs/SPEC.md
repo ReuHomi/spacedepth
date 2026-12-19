@@ -66,6 +66,8 @@ For a vertex `v`:
 | Real relative asymmetry `RRA` | `RA / D_k` | `k ≥ 3` | Teklenburg et al. (1993), equation (7) |
 | Integration `[HH]` | `1 / RRA` | `k ≥ 3` and `RA > 0` | see note 2 |
 | Neighbourhood size `k_i` (connectivity) | `|N_i|`, `N_i = {v_j : e_ij ∈ E}` (not `v_i` itself) | always | Turner et al. (2001), page 109 |
+| Control `ctrl_i` | `Σ_{v_j ∈ N_i} 1 / k_j` | `k_i ≥ 1` | Hillier and Hanson (1984), as Turner (2004), p. 16, describes it (see note 4) |
+| Radius-limited `TD_r`, `k_r` | `TD` and `k` over the reached vertices with `d(v, u) ≤ r` | always | Turner (2004), p. 15 |
 | Clustering coefficient `C_i` | `|{e_jk : v_j, v_k ∈ N_i ∧ e_jk ∈ E}| / (k_i (k_i − 1))` | `k_i ≥ 2` | Turner et al. (2001), page 110 (see note 3) |
 
 Note 1. Turner et al. (2001) write `L_i = (1/|V|) Σ_{v_j ∈ V} d_ij`. The sum includes `d_ii = 0`, and the divisor is `|V|`, not `|V| − 1`.
@@ -79,6 +81,16 @@ Note 3. In the clustering coefficient, `e_jk` is an ordered pair: each line of s
 twice, once as `(j, k)` and once as `(k, j)`. The paper says that `C_i` "will tend to one" for a convex isovist, which is
 true only with this count, since the divisor `k_i (k_i − 1)` counts ordered pairs. depthmapX ("Visual Clustering
 Coefficient") agrees with this reading on every cell of the gallery plan.
+
+Note 4. Hillier and Hanson (1984) was not read. Turner (2004) describes control in words: "each location is first
+assigned an index of how much it can see, the reciprocal of its connectivity. Then, for each point, these indices are
+summed for all the locations it can see." spacedepth sums in double precision. depthmapX sums in single precision:
+a single-precision sum reproduces its values within 5e-8, and the double sum differs from them by at most 1.2e-6.
+
+Note 5. Controllability is not in spacedepth yet. Turner (2004), p. 16, defines it as "the ratio of the total number of
+nodes up to radius 2 to the connectivity". depthmapX ("Visual Controllability") gives the reciprocal: connectivity
+divided by the number of nodes within radius 2, counting the node itself. On 30 of the 4332 cells of the gallery plan it
+divides by one node fewer. The primary source, Turner (2001b), was not read. The owner decides which definition to use.
 
 If a condition is not true, the output cell is empty. The program must not divide by zero.
 
@@ -109,6 +121,9 @@ For the float layer, Rattle proves only that no value is NaN.
 C2 is the most difficult claim. If C2 is not proved in v0.1, the README must say so.
 
 ## 6. Sources
+
+Added for M2: Turner, A. (2004) *Depthmap 4 — A Researcher's Handbook*, Bartlett School of Graduate Studies, UCL (draft without appendices; UCL Discovery eprint 2651). Read.
+
 
 Primary sources, read for this specification:
 
