@@ -2,16 +2,19 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.kernel.crate.needs use depths-loop-e-init-goal, depths-in_bounds-value-3-goal, depths-in_bounds-value-4-goal
+from Rattle.kernel.crate.needs use depths-loop-e-init-goal, depths-in_bounds-value-3-goal, depths-in_bounds-value-4-goal,
+    depths-loop-frontier-init-goal, depths-overflow_sub-left-then-deref-eq4294967295-goal, depths-loop-e-preserved-goal
+from Rattle.kernel.crate.proofs.Count use count_push, count_full, count_set, count_le
 from Rattle.kernel.crate.proofs.Csr use chain_bound, below_bound, csr_parts
 from std.List use append-nil, append_assoc
 from native.List use length-set
-from RattleGenerated.Prelude use length, ◌+◌, ◌-◌
+from RattleGenerated.Prelude use length, inl, inr, Some, ◌+◌, ◌-◌, ◌≡◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_same, at_set_other
 
+pub mod Count
 pub mod Csr
 
-pub ruleset default_tactic = (auto, append-nil, append_assoc, length-set, at_set_same, at_set_other)
+pub ruleset default_tactic = (auto, append-nil, append_assoc, length-set, at_set_same, at_set_other, count_push)
 
 
 -- The end of u's neighbours is an offset, so it is at most the number of targets.
@@ -24,3 +27,24 @@ depths-in_bounds-value-3 known = grind (below_bound (length known.args.offsets.n
 
 pub depths-in_bounds-value-4 {𝓁} : depths-in_bounds-value-4-goal {𝓁}
 depths-in_bounds-value-4 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)
+
+-- Before the search, every vertex is unreached, so the source was too; writing 0 there leaves n − 1.
+pub depths-loop-frontier-init {𝓁} : depths-loop-frontier-init-goal {𝓁}
+depths-loop-frontier-init known =
+  grind (count_full known.deref_mut.result.old known.args.source known.element-value.value (grind) known.element-value.is,
+    count_set known.deref_mut.result.old known.args.source 0,
+    at_set_same known.deref_mut.result.old known.args.source 0 (grind),
+    length-set known.deref_mut.result.old known.args.source 0)
+
+-- w is unreached, so at least one vertex is: left − 1 does not go below 0.
+pub depths-overflow_sub-left-then-deref-eq4294967295 {𝓁} : depths-overflow_sub-left-then-deref-eq4294967295-goal {𝓁}
+depths-overflow_sub-left-then-deref-eq4294967295 known = grind (count_set)
+
+-- Writing level + 1 at an unreached w makes one fewer unreached vertex.
+pub depths-loop-e-preserved {𝓁} : depths-loop-e-preserved-goal {𝓁}
+depths-loop-e-preserved known = elim known.if-deref-eq4294967295.branch [
+  | inl way ↦ grind (count_set way.deref_mut-then-deref-eq4294967295.result.old known.w.result (known.loop-frontier.level + 1),
+      at_set_other way.deref_mut-then-deref-eq4294967295.result.old known.w.result known.args.source (known.loop-frontier.level + 1),
+      length-set way.deref_mut-then-deref-eq4294967295.result.old known.w.result (known.loop-frontier.level + 1))
+  | inr way ↦ grind
+  ]

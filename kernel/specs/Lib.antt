@@ -52,3 +52,8 @@ chain lo (x ∷ rest) hi = leb lo x && chain x rest hi
 abbrev pub is_csr : List ℕ → List ℕ → Bool
 is_csr offsets targets =
   ltb 0 (length offsets) && (chain 0 offsets (length targets) && all_below (length offsets - 1) targets)
+
+-- The number of vertices that are not reached.
+abbrev pub unreached_count : List ℕ → ℕ
+unreached_count [] = 0
+unreached_count (d ∷ rest) = cond (eqb d unreached) 1 0 + unreached_count rest

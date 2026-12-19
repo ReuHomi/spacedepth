@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.kernel.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given
-from Rattle.kernel.specs use total_depth, node_count, all_below, chain, is_csr
+from Rattle.kernel.specs use total_depth, node_count, all_below, chain, is_csr, unreached_count
 from native.List use get_elem?
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
@@ -38,22 +38,26 @@ offsets_chain = record {
 -- the counters that bound the level and give each loop its measure.
 abbrev pub depths {𝓁} : depths-given {𝓁, _}
 depths = record {
-  loop-depth = λ now. (length now.depth ≤ now.n) × (now.n + 1 ≡ length now.offsets.now);
+  loop-depth = λ now. (length now.depth ≤ now.n) × (now.n + 1 ≡ length now.offsets.now)
+    × (unreached_count now.depth ≡ length now.depth);
   loop-depth-measure = λ now. now.n - length now.depth;
   loop-frontier = λ now.
     (length now.depth ≡ now.n) × (now.n + 1 ≡ length now.offsets.now)
     × (get_elem? now.depth now.source ≡ Some 0)
-    × ((0 < now.frontier) → now.level + now.left < now.n);
+    × ((0 < now.frontier) → now.level + now.left < now.n)
+    × (now.left ≡ unreached_count now.depth);
   loop-frontier-measure = λ now. now.left + now.frontier;
   loop-u = λ now.
     (length now.depth ≡ now.n) × (now.n + 1 ≡ length now.offsets.now)
     × (get_elem? now.depth now.source ≡ Some 0)
-    × (now.left + now.next ≡ now.base) × (now.level + now.base < now.n) × (now.u ≤ now.n);
+    × (now.left + now.next ≡ now.base) × (now.level + now.base < now.n) × (now.u ≤ now.n)
+    × (now.left ≡ unreached_count now.depth);
   loop-u-measure = λ now. now.n - now.u;
   loop-e = λ now.
     (length now.depth ≡ now.n) × (now.n + 1 ≡ length now.offsets.now)
     × (get_elem? now.depth now.source ≡ Some 0)
     × (now.left + now.next ≡ now.base) × (now.level + now.base < now.n) × (now.u < now.n)
-    × (now.end ≤ length now.targets.now);
+    × (now.end ≤ length now.targets.now)
+    × (now.left ≡ unreached_count now.depth);
   loop-e-measure = λ now. now.end - now.e;
 }

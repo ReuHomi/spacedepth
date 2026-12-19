@@ -1,0 +1,35 @@
+-- Facts about the count of vertices that are not reached.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set, length-set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.kernel.specs use unreached, unreached_count
+
+pub count_push : (xs : List ℕ) → unreached_count (xs ++ [ unreached ]) ≡ unreached_count xs + 1
+count_push [] = grind
+count_push (y ∷ r) = grind (count_push r)
+
+pub count_le : (xs : List ℕ) → unreached_count xs ≤ length xs
+count_le [] = grind
+count_le (y ∷ r) = grind (count_le r)
+
+pub count_full : (xs : List ℕ) (i x : ℕ) → unreached_count xs ≡ length xs → get_elem? xs i ≡ Some x → x ≡ unreached
+count_full [] i x h g = grind
+count_full (y ∷ r) zero x h g = grind (count_le r)
+count_full (y ∷ r) (suc i) x h g = count_full r i x (grind (count_le r)) g
+
+pub count_set : (xs : List ℕ) (i v : ℕ) → get_elem? xs i ≡ Some unreached → v ≢ unreached
+  → unreached_count (set xs i v) + 1 ≡ unreached_count xs
+count_set [] i v g ne = grind
+count_set (y ∷ r) zero v g ne = grind
+count_set (y ∷ r) (suc i) v g ne = grind (count_set r i v g ne)

@@ -134,7 +134,7 @@ pub fn depths(offsets: &[usize], targets: &[u32], source: usize) -> Vec<u32>
                 let end = offsets[u + 1];
                 while e < end {
                     let w = targets[e] as usize;
-                    if depth[w] == UNREACHED && left > 0 {
+                    if depth[w] == UNREACHED {
                         depth[w] = level + 1;
                         left -= 1;
                         next += 1;
