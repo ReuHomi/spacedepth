@@ -113,6 +113,7 @@ pub fn depths(offsets: &[usize], targets: &[u32], source: usize) -> Vec<u32>
     requires from { source + 1 < length offsets.now }
     ensures length { length result ≡ length offsets.now - 1 }
     ensures source { item_at result source ≡ Some 0 }
+    ensures label { specs.IsBfsLabel offsets.now targets.now source result }
 {
     let n = offsets.len() - 1;
     let mut depth: Vec<u32> = Vec::new();

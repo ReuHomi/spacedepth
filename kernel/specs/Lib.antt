@@ -1,6 +1,7 @@
 -- The vocabulary of the kernel's contracts. See docs/SPEC.md, section 4.
 
 from Prim.Native.Nat use suc, zero
+from native.List use get_elem?
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
     inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
@@ -57,3 +58,50 @@ is_csr offsets targets =
 abbrev pub unreached_count : List ℕ → ℕ
 unreached_count [] = 0
 unreached_count (d ∷ rest) = cond (eqb d unreached) 1 0 + unreached_count rest
+
+-- C2. There is an edge from u to w when some slot e of u's run in targets holds w.
+abbrev pub Edge : List ℕ → List ℕ → ℕ → ℕ → Type 0
+Edge offsets targets u w =
+  (e : ℕ) × (lo : ℕ) × (hi : ℕ) × (get_elem? offsets u ≡ Some lo) × (get_elem? offsets (u + 1) ≡ Some hi)
+  × (lo ≤ e) × (e < hi) × (get_elem? targets e ≡ Some w)
+
+-- A breadth-first labelling (docs/SPEC.md C2). With the lemma in lemmas-standalone/, it is the
+-- shortest-path distance: the source has 0 and only it; each edge goes down at most one level
+-- from a reached vertex; and each reached vertex but the source has a parent one level up.
+abbrev pub IsBfsLabel : List ℕ → List ℕ → ℕ → List ℕ → Type 0
+IsBfsLabel offsets targets source depth =
+  (get_elem? depth source ≡ Some 0)
+  × ((v : ℕ) → get_elem? depth v ≡ Some 0 → v ≡ source)
+  × ((u w a : ℕ) → get_elem? depth u ≡ Some a → a < unreached → Edge offsets targets u w
+      → (b : ℕ) × (get_elem? depth w ≡ Some b) × (b ≤ a + 1))
+  × ((v a : ℕ) → get_elem? depth v ≡ Some (a + 1) → a + 1 < unreached
+      → (u : ℕ) × (get_elem? depth u ≡ Some a) × Edge offsets targets u v)
+
+-- Helpers for the invariants of depths.
+
+-- Each vertex with depth 0 is the source.
+abbrev pub OnlySource : ℕ → List ℕ → Type 0
+OnlySource source depth = (v : ℕ) → get_elem? depth v ≡ Some 0 → v ≡ source
+
+-- Each reached vertex but the source has a parent one level up.
+abbrev pub HasParents : List ℕ → List ℕ → List ℕ → Type 0
+HasParents offsets targets depth = (v a : ℕ) → get_elem? depth v ≡ Some (a + 1) → a + 1 < unreached
+  → (u : ℕ) × (get_elem? depth u ≡ Some a) × Edge offsets targets u v
+
+-- Each reached depth is at most top.
+abbrev pub AtMost : ℕ → List ℕ → Type 0
+AtMost top depth = (v a : ℕ) → get_elem? depth v ≡ Some a → a < unreached → a ≤ top
+
+-- No vertex has depth d.
+abbrev pub NoneAt : ℕ → List ℕ → Type 0
+NoneAt d depth = (v : ℕ) → get_elem? depth v ≡ Some d → ⊥
+
+-- u, at depth a, is closed: each edge from u goes to a reached vertex at most one level deeper.
+abbrev pub Closed : List ℕ → List ℕ → List ℕ → ℕ → ℕ → Type 0
+Closed offsets targets depth u a = (w : ℕ) → Edge offsets targets u w
+  → (b : ℕ) × (get_elem? depth w ≡ Some b) × (b ≤ a + 1)
+
+-- Each vertex with a depth below top is closed.
+abbrev pub ClosedBelow : List ℕ → List ℕ → List ℕ → ℕ → Type 0
+ClosedBelow offsets targets depth top = (u a : ℕ) → get_elem? depth u ≡ Some a → a < top
+  → Closed offsets targets depth u a

@@ -6,7 +6,7 @@ from RattleGenerated.Prelude use
     inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
     ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use
-    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some, same_or_not,
     swap_permutes, take_next
 from native.List use
     elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set, length-set
@@ -33,3 +33,26 @@ pub count_set : (xs : List ℕ) (i v : ℕ) → get_elem? xs i ≡ Some unreache
 count_set [] i v g ne = grind
 count_set (y ∷ r) zero v g ne = grind
 count_set (y ∷ r) (suc i) v g ne = grind (count_set r i v g ne)
+
+-- A write at an unreached w keeps every reached depth elsewhere.
+pub keep : (xs : List ℕ) (w x b v : ℕ) → get_elem? xs w ≡ Some unreached → get_elem? xs x ≡ Some b → b ≢ unreached
+  → get_elem? (set xs w v) x ≡ Some b
+keep xs w x b v gw gx ne = elim (same_or_not x w) [
+  | inl p ↦ absurd (ne (grind (p, gw, gx)))
+  | inr p ↦ rw (at_set_other xs w x v p) gx
+  ]
+
+-- After a write of v at w, a depth b ≢ v was there before.
+pub back : (xs : List ℕ) (w x b v : ℕ) → get_elem? (set xs w v) x ≡ Some b → b ≢ v → get_elem? xs x ≡ Some b
+back xs w x b v g ne = elim (at_set xs w x v g) [
+  | inl p ↦ absurd (ne p.1)
+  | inr p ↦ p.1
+  ]
+
+-- After a write of 0 at s into a list with no reached vertex, each depth is 0 at s or unreached.
+pub fresh_at : (xs : List ℕ) (s v a : ℕ) → unreached_count xs ≡ length xs → get_elem? (set xs s 0) v ≡ Some a
+  → ((v ≡ s) × (a ≡ 0)) ⊎ (a ≡ unreached)
+fresh_at xs s v a full g = elim (at_set xs s v 0 g) [
+  | inl p ↦ inl p
+  | inr p ↦ inr (count_full xs v a full p.1)
+  ]
