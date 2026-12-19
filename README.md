@@ -224,7 +224,7 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Lemma: a breadth-first labelling is the shortest-path distance | Proved in AnTT. |
 | Rattle kernel (totals, exact MD, L, RA) | Proved: `bazel build //kernel` passes, and a wrong body makes it fail. |
 | CSR graph check (C5: `is_csr`) | Proved. |
-| Rattle breadth-first search | Draft. |
+| Rattle breadth-first search (`depths`) | Partly proved: no out-of-bounds index, no overflow, it always ends, the length is right, and the source has depth 0. Not yet proved: the depths are the shortest-path distances. |
 | Command-line tool, float layer | Not started. |
 | Speed and memory against depthmapX | Not measured yet. |
 

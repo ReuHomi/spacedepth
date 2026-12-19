@@ -5,6 +5,8 @@
 #![targets("x86_64-linux")]
 #![total]
 
+ghost { from native.List use get_elem? as item_at };
+
 /// The depth of a vertex that the source cannot reach.
 pub const UNREACHED: u32 = 4294967295;
 
@@ -99,4 +101,51 @@ pub fn is_csr(offsets: &[usize], targets: &[u32]) -> bool
         return false;
     }
     offsets_chain(offsets, targets.len()) && targets_below(targets, offsets.len() - 1)
+}
+
+/// Returns the step depth of each vertex from `source`, by breadth-first search, level by level.
+/// A vertex that `source` cannot reach gets UNREACHED.
+///
+/// `offsets` and `targets` are a graph in CSR form: the neighbours of u are targets[offsets[u] .. offsets[u + 1]].
+pub fn depths(offsets: &[usize], targets: &[u32], source: usize) -> Vec<u32>
+    requires csr { specs.is_csr offsets.now targets.now ≡ true }
+    requires small { length offsets.now < 4294967296 }
+    requires from { source + 1 < length offsets.now }
+    ensures length { length result ≡ length offsets.now - 1 }
+    ensures source { item_at result source ≡ Some 0 }
+{
+    let n = offsets.len() - 1;
+    let mut depth: Vec<u32> = Vec::new();
+    while depth.len() < n {
+        depth.push(UNREACHED);
+    }
+    depth[source] = 0;
+    // `left` counts the vertices that are not reached. `frontier` counts the vertices at `level`.
+    let mut left: usize = n - 1;
+    let mut level: u32 = 0;
+    let mut frontier: usize = 1;
+    while frontier > 0 {
+        let base = left;
+        let mut next: usize = 0;
+        let mut u: usize = 0;
+        while u < n {
+            if depth[u] == level {
+                let mut e = offsets[u];
+                let end = offsets[u + 1];
+                while e < end {
+                    let w = targets[e] as usize;
+                    if depth[w] == UNREACHED && left > 0 {
+                        depth[w] = level + 1;
+                        left -= 1;
+                        next += 1;
+                    }
+                    e += 1;
+                }
+            }
+            u += 1;
+        }
+        frontier = next;
+        level += 1;
+    }
+    depth
 }

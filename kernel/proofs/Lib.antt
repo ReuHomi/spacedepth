@@ -2,6 +2,25 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.kernel.crate.needs use depths-loop-e-init-goal, depths-in_bounds-value-3-goal, depths-in_bounds-value-4-goal
+from Rattle.kernel.crate.proofs.Csr use chain_bound, below_bound, csr_parts
 from std.List use append-nil, append_assoc
+from native.List use length-set
+from RattleGenerated.Prelude use length, ◌+◌, ◌-◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_same, at_set_other
 
-pub ruleset default_tactic = (auto, append-nil, append_assoc)
+pub mod Csr
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc, length-set, at_set_same, at_set_other)
+
+
+-- The end of u's neighbours is an offset, so it is at most the number of targets.
+pub depths-loop-e-init {𝓁} : depths-loop-e-init-goal {𝓁}
+depths-loop-e-init known = grind (chain_bound 0 (length known.args.targets.now) known.args.offsets.now (known.loop-u.u + 1) known.element-offsets-2.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).0 known.element-offsets-2.is)
+
+-- A neighbour w is a target, so it is a vertex: w < n.
+pub depths-in_bounds-value-3 {𝓁} : depths-in_bounds-value-3-goal {𝓁}
+depths-in_bounds-value-3 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)
+
+pub depths-in_bounds-value-4 {𝓁} : depths-in_bounds-value-4-goal {𝓁}
+depths-in_bounds-value-4 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)

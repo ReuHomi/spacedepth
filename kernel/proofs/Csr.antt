@@ -1,0 +1,38 @@
+-- Facts about a graph in CSR form (docs/SPEC.md C5): each offset is at most the number of
+-- targets, and each target is a vertex.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set, length-set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.kernel.specs use chain, all_below, is_csr
+
+pub and_parts : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+and_parts a b h = grind_qf
+
+pub chain_le : (lo hi : ℕ) (xs : List ℕ) → chain lo xs hi ≡ true → lo ≤ hi
+chain_le lo hi [] h = grind
+chain_le lo hi (y ∷ r) h = grind (and_parts (leb lo y) (chain y r hi) h, chain_le y hi r (and_parts (leb lo y) (chain y r hi) h).1)
+
+pub chain_bound : (lo hi : ℕ) (xs : List ℕ) (i x : ℕ) → chain lo xs hi ≡ true → get_elem? xs i ≡ Some x → x ≤ hi
+chain_bound lo hi [] i x h g = grind
+chain_bound lo hi (y ∷ r) zero x h g = grind (chain_le y hi r (and_parts (leb lo y) (chain y r hi) h).1)
+chain_bound lo hi (y ∷ r) (suc i) x h g = chain_bound y hi r i x (and_parts (leb lo y) (chain y r hi) h).1 g
+
+pub below_bound : (n : ℕ) (xs : List ℕ) (i t : ℕ) → all_below n xs ≡ true → get_elem? xs i ≡ Some t → t < n
+below_bound n [] i t h g = grind
+below_bound n (y ∷ r) zero t h g = grind (and_parts (ltb y n) (all_below n r) h)
+below_bound n (y ∷ r) (suc i) t h g = below_bound n r i t (and_parts (ltb y n) (all_below n r) h).1 g
+
+pub csr_parts : (o t : List ℕ) → is_csr o t ≡ true → (chain 0 o (length t) ≡ true) × (all_below (length o - 1) t ≡ true)
+csr_parts o t h = grind (and_parts (ltb 0 (length o)) (chain 0 o (length t) && all_below (length o - 1) t) h,
+  and_parts (chain 0 o (length t)) (all_below (length o - 1) t) (and_parts (ltb 0 (length o)) (chain 0 o (length t) && all_below (length o - 1) t) h).1)
