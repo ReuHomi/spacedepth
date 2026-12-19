@@ -1,0 +1,78 @@
+//! `bench FILE`: reads a graph in CSR form and prints, for each vertex, `index,node_count,total_depth`.
+//!
+//! FILE holds whitespace-separated numbers: n, m, then n + 1 offsets, then m targets.
+//! The breadth-first search and the totals are the proved kernel. This file, the I/O around them,
+//! is not proved. It prints the time of the search to standard error, in nanoseconds.
+
+use std::env;
+use std::fs;
+use std::time::Instant;
+
+fn numbers(bytes: &[u8]) -> Vec<u64> {
+    let mut out = Vec::new();
+    let mut value: u64 = 0;
+    let mut inside = false;
+    for &b in bytes {
+        if b >= b'0' && b <= b'9' {
+            // A number with more than 15 digits is refused later, by the checks in main.
+            if value < 100000000000000 {
+                value = value * 10 + (b - b'0') as u64;
+            }
+            inside = true;
+        } else if inside {
+            out.push(value);
+            value = 0;
+            inside = false;
+        }
+    }
+    if inside {
+        out.push(value);
+    }
+    out
+}
+
+#[unconfined]
+fn main() {
+    let path = env::args().nth(1).unwrap();
+    let bytes = fs::read(&path).unwrap();
+    let all = numbers(&bytes);
+    assert!(all.len() >= 2);
+    assert!(all[0] < 4294967295 && all[1] < 4294967296);
+    let n = all[0] as usize;
+    let m = all[1] as usize;
+    assert!(all.len() == 2 + n + 1 + m);
+    let mut offsets: Vec<usize> = Vec::new();
+    let mut targets: Vec<u32> = Vec::new();
+    let mut i = 2;
+    while i < 2 + n + 1 {
+        offsets.push(all[i] as usize);
+        i += 1;
+    }
+    while i < all.len() {
+        assert!(all[i] < 4294967296);
+        targets.push(all[i] as u32);
+        i += 1;
+    }
+    assert!(kernel::is_csr(&offsets, &targets));
+    assert!(offsets.len() < 4294967296);
+
+    let start = Instant::now();
+    let mut rows: Vec<(u64, u64)> = Vec::new();
+    let mut source = 0;
+    while source < n {
+        assert!(source + 1 < offsets.len());
+        let depth = kernel::depths(&offsets, &targets, source);
+        rows.push(kernel::totals(&depth));
+        source += 1;
+    }
+    let time = start.elapsed();
+    eprintln!("{}", time.as_nanos());
+
+    println!("index,node_count,total_depth");
+    let mut v = 0;
+    while v < n {
+        assert!(v < rows.len());
+        println!("{},{},{}", v, rows[v].1, rows[v].0);
+        v += 1;
+    }
+}
