@@ -228,6 +228,8 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Command-line tool, float layer | Not started. |
 | Speed and memory against depthmapX | Not measured yet. |
 
+What is proved, what is not, and what you must trust: [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
 ## Layout
 
 | Path | Contents |

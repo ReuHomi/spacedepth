@@ -1,0 +1,54 @@
+# Verification coverage
+
+This file records what the Rattle kernel proves, what it does not prove, and what you must trust.
+It is the table that requirement N7 in [ROADMAP.md](ROADMAP.md) asks for.
+
+The proof is complete when `bazel build //kernel` exits with 0. A build that passes means that every
+contract below is proved for every input that meets its `requires`.
+
+## 1. Proved contracts
+
+All functions are `#[total]`: each one returns, and no input that meets its `requires` makes it panic.
+"Mutation check" means that a deliberate bug was put in the body, the build failed, and the bug was removed.
+
+| Function | `requires` | `ensures` | Mutation check |
+|---|---|---|---|
+| `totals` | fewer than 2^32 depths | TD = `specs.total_depth`, k = `specs.node_count` | — |
+| `mean_depth` | — | `specs.IsMeanDepth`: MD = TD/(k−1), none if k < 2 | — |
+| `mean_shortest_path` | — | `specs.IsMeanShortestPath`: L = TD/k, none if k < 1 | — |
+| `relative_asymmetry` | TD < 2^63, k ≤ 2^32 | `specs.IsRelativeAsymmetry`: RA = 2(TD−(k−1)) / ((k−1)(k−2)) | `td + 2 - k`: fails |
+| `targets_below` | — | true exactly when each target < n | `>` in place of `>=`: fails |
+| `offsets_chain` | — | true exactly when the offsets go up from 0 to `end` | — |
+| `is_csr` (C5) | — | true exactly when the input is a graph in CSR form | — |
+| `depths` (part of C2) | `is_csr`, fewer than 2^32 offsets, source is a vertex | one depth for each vertex; the source has depth 0 | `e <= end`: fails; no `left -= 1`: fails |
+
+`depths` also has these facts inside its proof: no index is out of bounds, no addition overflows,
+each loop ends (each has a measure), and the counter `left` is the number of unreached vertices.
+
+## 2. Not proved yet
+
+| Claim | Where it will be | State |
+|---|---|---|
+| The depths of `depths` are the shortest-path distances (C2) | `depths`, `ensures label` | Open. The lemma that a breadth-first labelling is the distance is proved in `lemmas-standalone/`, but it is not yet joined to `depths`. |
+| The float layer (D_k, RRA, Integration [HH]) | M1, CLI | Not written. Float results will be checked by tests against the Python reference, not proved exact. |
+| The command-line tool (reading files, writing CSV) | M1 | Not written. |
+
+## 3. Axioms
+
+The crate has no `axiom`, no `unproved` and no `proved = False`. Check with:
+
+```
+grep -rn "axiom\|unproved\|proved = False" kernel/
+```
+
+## 4. What you must trust
+
+A proof is only as good as the tools that check it. These parts are trusted, not proved:
+
+1. **The specs.** `kernel/specs/Lib.antt` says what each function must do. If a spec is wrong, the proof proves the wrong thing. Each spec cites its source paper in [SPEC.md](SPEC.md).
+2. **The Rattle frontend.** The step from `.rt` source to MIR is trusted. The bootstrap says of the compiler: "no theorem covers it".
+3. **The AnTT checker** and the Rattle library's own axioms.
+4. **The build rules** (`@rattle//bazel`) that run the prover.
+5. **The compiler binary.** It was bootstrapped from anthropics/rattle commit `3237c14`. Stages 4 and 5 were byte-equal. SHA-256 `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`.
+
+The backend (MIR to machine code) is verified by Rattle itself.
