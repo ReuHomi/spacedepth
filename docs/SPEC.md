@@ -80,12 +80,13 @@ integration value is the convention of depthmapX ("Visual Integration [HH]"). Th
 Note 3. In the clustering coefficient, `e_jk` is an ordered pair: each line of sight between two neighbours counts
 twice, once as `(j, k)` and once as `(k, j)`. The paper says that `C_i` "will tend to one" for a convex isovist, which is
 true only with this count, since the divisor `k_i (k_i − 1)` counts ordered pairs. depthmapX ("Visual Clustering
-Coefficient") agrees with this reading on every cell of the gallery plan.
+Coefficient") agrees with this reading on every cell of the gallery plan, at grids 0.04 and 0.03.
 
 Note 4. Hillier and Hanson (1984) was not read. Turner (2004) describes control in words: "each location is first
 assigned an index of how much it can see, the reciprocal of its connectivity. Then, for each point, these indices are
 summed for all the locations it can see." spacedepth sums in double precision. depthmapX sums in single precision:
-a single-precision sum reproduces its values within 5e-8, and the double sum differs from them by at most 1.2e-6.
+a single-precision sum reproduces its values within 5e-8, and the double sum differs from them by at most 1.2e-6
+(gallery, grid 0.04) and 1.5e-6 (gallery, grid 0.03, 7643 cells).
 
 Note 5. Controllability is not in spacedepth yet. Turner (2004), p. 16, defines it as "the ratio of the total number of
 nodes up to radius 2 to the connectivity". depthmapX ("Visual Controllability") gives the reciprocal: connectivity
