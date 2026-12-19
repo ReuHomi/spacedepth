@@ -106,7 +106,7 @@ Thus $RA = 0$ is the most integrated position and $RA = 1$ the least.
 
 **Diamond value** — Teklenburg et al. (1993), equation (6), from Krüger (1989)
 
-$$D_k = \frac{2\left\{k\left[\log_2\left(\frac{k+2}{3}\right) - 1\right] + 1\right\}}{(k-1)(k-2)}$$
+$$D_k = \frac{2\left\lbrace k\left[\log_2\left(\frac{k+2}{3}\right) - 1\right] + 1\right\rbrace}{(k-1)(k-2)}$$
 
 $D_k$ is the $RA$ of the root of Hillier and Hanson's standardised "diamond" graph with $k$ nodes:
 $n$ nodes at the middle level, $n/2$ at the levels next to it, $n/4$ at the next, and so on to one node at each end.
@@ -163,7 +163,7 @@ A line of four cells, where each cell sees only its neighbours (`0 — 1 — 2 �
 | 0 | 0, 1, 2, 3 | 4 | 6 | 2 | 1.5 | 1 | 3 | 0.333 |
 | 1 | 1, 0, 1, 2 | 4 | 4 | 4/3 | 1 | 1/3 | 1 | 1 |
 
-Here $D_4 = 2\{4[\log_2 2 - 1] + 1\}/(3 \cdot 2) = 1/3$. The end cell is a line in itself, so $RA = 1$, the deepest possible value.
+Here $D_4 = 2\lbrace 4[\log_2 2 - 1] + 1\rbrace/(3 \cdot 2) = 1/3$. The end cell is a line in itself, so $RA = 1$, the deepest possible value.
 
 A star of five cells, where the centre sees the four others and they see only the centre:
 
