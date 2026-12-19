@@ -224,7 +224,7 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Lemma: a breadth-first labelling is the shortest-path distance | Proved in AnTT. |
 | Rattle kernel (totals, exact MD, L, RA) | Proved: `bazel build //kernel` passes, and a wrong body makes it fail. |
 | CSR graph check (C5: `is_csr`) | Proved. |
-| Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and the result is a breadth-first labelling. The step from labelling to distance is proved separately, and is not yet joined in one proof. |
+| Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and each depth is the shortest-path distance (C2). |
 | Command-line tool, float layer | Not started. |
 | Speed and memory against depthmapX | Not measured yet. |
 
@@ -273,7 +273,7 @@ python3 tools/compare.py out.csv data.csv                  # compare with a dept
 - **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
   depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
 - **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
-  Rattle 컴파일러 빌드를 마쳤고, 커널(합계, 평균 깊이, RA)의 증명이 통과했습니다. 너비 우선 탐색과 명령줄 도구는 아직입니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
+  Rattle 컴파일러 빌드를 마쳤고, 커널(합계, 평균 깊이, RA)과 너비 우선 탐색(최단 거리)의 증명이 통과했습니다. 명령줄 도구는 아직입니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
 - **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
   증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
 - **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.

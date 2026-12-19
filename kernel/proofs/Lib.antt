@@ -18,6 +18,7 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_same, at_set_other, at_
 
 pub mod Count
 pub mod Csr
+pub mod Distance
 
 pub ruleset default_tactic = (auto, append-nil, append_assoc, length-set, at_set_same, at_set_other, count_push)
 

@@ -20,11 +20,17 @@ All functions are `#[total]`: each one returns, and no input that meets its `req
 | `targets_below` | — | true exactly when each target < n | `>` in place of `>=`: fails |
 | `offsets_chain` | — | true exactly when the offsets go up from 0 to `end` | — |
 | `is_csr` (C5) | — | true exactly when the input is a graph in CSR form | — |
-| `depths` (C2) | `is_csr`, fewer than 2^32 offsets, source is a vertex | one depth for each vertex; the source has depth 0; `specs.IsBfsLabel`: the depths are a breadth-first labelling (see below) | `e <= end`: fails; no `left -= 1`: fails; `level + 2`: fails; no `next += 1`: fails |
+| `depths` (C2) | `is_csr`, fewer than 2^32 offsets, source is a vertex | one depth for each vertex; the source has depth 0; `specs.IsBfsLabel`: the depths are a breadth-first labelling (see below); each reached depth is less than the number of vertices | `e <= end`: fails; no `left -= 1`: fails; `level + 2`: fails; no `next += 1`: fails |
 
 `specs.IsBfsLabel` has four parts. (1) The source has depth 0. (2) Only the source has depth 0.
 (3) For each edge (u, w) from a reached u at depth a, w is reached at a depth of at most a + 1.
 (4) Each vertex at depth a + 1 has a parent: a vertex at depth a with an edge to it.
+
+`kernel/proofs/Distance.antt` then proves, from these clauses, that the depths are the distances:
+`label_is_distance` says that the depth of a reached vertex is the length of a walk from the source
+and that no walk is shorter; `unreached_has_no_walk` says that a vertex with depth UNREACHED has no walk.
+So C2 is proved in one build. (`lemmas-standalone/` holds the first version of this lemma, for a
+general edge relation. It is kept as a record.)
 
 `depths` also has these facts inside its proof: no index is out of bounds, no addition overflows,
 each loop ends (each has a measure), and the counter `left` is the number of unreached vertices.
@@ -33,7 +39,6 @@ each loop ends (each has a measure), and the counter `left` is the number of unr
 
 | Claim | Where it will be | State |
 |---|---|---|
-| A breadth-first labelling is the shortest-path distance | `lemmas-standalone/` | Proved in AnTT for a general edge relation, but not yet inside the crate. To finish C2 in one proof, move the lemma into `kernel/proofs/` and apply it to `specs.Edge`. |
 | The float layer (D_k, RRA, Integration [HH]) | M1, CLI | Not written. Float results will be checked by tests against the Python reference, not proved exact. |
 | The command-line tool (reading files, writing CSV) | M1 | Not written. |
 

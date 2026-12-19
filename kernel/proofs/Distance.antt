@@ -1,0 +1,59 @@
+-- C2, the last step: a breadth-first labelling is the shortest-path distance.
+--
+-- depths ensures specs.IsBfsLabel and that each reached depth is less than the number of vertices.
+-- This file shows that these facts pin down the distance: the depth of a reached vertex is the
+-- length of a shortest walk from the source, and a vertex that is not reached has no walk.
+-- It is the lemma of lemmas-standalone/, moved here and stated for specs.Edge.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set, length-set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.kernel.specs use Edge, IsBfsLabel, unreached
+
+-- A walk with n edges from s to u.
+pub data Walk (offsets targets : List ℕ) (s : ℕ) : ℕ → ℕ → Type 0 where
+  here : Walk offsets targets s s zero
+  step : {u w n : ℕ} → Walk offsets targets s u n → Edge offsets targets u w → Walk offsets targets s w (suc n)
+
+mod _ {offsets targets depth : List ℕ} {s : ℕ}
+    (label : IsBfsLabel offsets targets s depth)
+    (below : (v a : ℕ) → get_elem? depth v ≡ Some a → a < unreached → a < length depth)
+    (small : length depth < unreached) where
+
+  -- Each depth is the length of some walk.
+  pub label_has_walk : (a u : ℕ) → get_elem? depth u ≡ Some a → a < unreached → Walk offsets targets s u a
+  label_has_walk zero u e lt = subst (λ v. Walk offsets targets s v zero) (sym (label.1 u e)) here
+  label_has_walk (suc a) u e lt =
+    let p = label.3 u a (subst (λ x. get_elem? depth u ≡ Some x) (omega) e) (omega lt) in
+    step (label_has_walk a p.0 p.1 (omega lt)) p.2
+
+  -- No walk is shorter than the depth, and each vertex with a walk is reached.
+  pub walk_bounds_label : {u n : ℕ} → Walk offsets targets s u n
+    → (a : ℕ) × (get_elem? depth u ≡ Some a) × (a < unreached) × (a ≤ n)
+  walk_bounds_label here = (zero, label.0, omega, omega)
+  walk_bounds_label (step w e) =
+    let r = walk_bounds_label w in
+    let c = label.2 _ _ r.0 r.1 r.2 e in
+    (c.0, c.1, omega (c.2, below _ r.0 r.1 r.2, small), omega (r.3, c.2))
+
+  -- The depth of a reached vertex is the length of a shortest walk.
+  pub label_is_distance : (u a : ℕ) → get_elem? depth u ≡ Some a → a < unreached
+    → Walk offsets targets s u a × ((n : ℕ) → Walk offsets targets s u n → a ≤ n)
+  label_is_distance u a e lt =
+    (label_has_walk a u e lt,
+     λ n w. let r = walk_bounds_label w in grind (r.1, r.3, e))
+
+  -- A vertex that is not reached has no walk from the source.
+  pub unreached_has_no_walk : (u n : ℕ) → get_elem? depth u ≡ Some unreached → Walk offsets targets s u n → ⊥
+  unreached_has_no_walk u n e w =
+    let r = walk_bounds_label w in grind (r.1, r.2, e)
