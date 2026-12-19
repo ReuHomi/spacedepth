@@ -242,6 +242,15 @@ GitHub's language bar shows the Rattle files as Rust, because GitHub does not kn
 
 ## Building
 
+**Platforms.** Rattle builds and runs only on x86-64 Linux, so the spacedepth program does too.
+Its proofs are about how the executable behaves on a formal model of x86 and Linux, so the platform is part of what is proved.
+
+- **Linux (x86-64)**: supported.
+- **Windows**: use [WSL2](https://learn.microsoft.com/windows/wsl/install) and follow the Linux steps inside it.
+- **macOS**: not supported. A Linux virtual machine or container on an x86-64 Mac may work, but it is not tested.
+
+The Python reference implementation runs on any platform with Python 3, but it is not the verified program.
+
 spacedepth needs a checkout of Rattle and its compiler, which is built from source (several hours).
 `MODULE.bazel` expects the checkout at `../rattle/rattle`; change the path for yours.
 
@@ -261,6 +270,8 @@ python3 tools/compare.py out.csv data.csv                  # compare with a dept
   depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
 - **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
   Rattle 버전은 컴파일러를 소스에서 빌드하는 중이라 아직 완성되지 않았습니다. 진행 상황은 [Status](#status) 표에 있습니다.
+- **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
+  증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
 - **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.
   다만 공간의 구조를 재는 도구이지, 사람 한 명의 행동을 예측하는 도구는 아닙니다.
 
