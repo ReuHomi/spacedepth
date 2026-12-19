@@ -215,7 +215,7 @@ The Rattle program will be compared in the same way, and its speed and memory wi
 
 ## Status
 
-Work in progress. v0.1 is not released.
+Work in progress. v0.1 is not released. The milestones and the order of work are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Part | State |
 |---|---|
@@ -232,6 +232,7 @@ Work in progress. v0.1 is not released.
 | Path | Contents |
 |---|---|
 | `docs/SPEC.md` | The specification, in ASD-STE100 Simplified Technical English |
+| `docs/ROADMAP.md` | Milestones: functional features, then non-functional requirements |
 | `kernel/` | The Rattle crate: `src/` code and contracts, `specs/` definitions, `proofs/` proofs |
 | `lemmas-standalone/` | AnTT lemmas that do not need the Rattle compiler |
 | `reference/` | The Python reference implementation |
@@ -269,7 +270,7 @@ python3 tools/compare.py out.csv data.csv                  # compare with a dept
 - **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
   depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
 - **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
-  Rattle 버전은 컴파일러를 소스에서 빌드하는 중이라 아직 완성되지 않았습니다. 진행 상황은 [Status](#status) 표에 있습니다.
+  Rattle 버전은 컴파일러를 소스에서 빌드하는 중이라 아직 완성되지 않았습니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
 - **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
   증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
 - **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.
