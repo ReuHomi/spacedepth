@@ -11,12 +11,15 @@ how deep or shallow each place in a building is, seen from all the other places.
 The core is written in Rattle, and its contracts are proved by the compiler, not only tested.
 
 - [What it does](#what-it-does)
+- [How it is used](#how-it-is-used)
+- [Where it can be useful](#where-it-can-be-useful)
 - [The measures](#the-measures)
 - [What the papers say](#what-the-papers-say)
 - [A worked example](#a-worked-example)
 - [Why Rattle](#why-rattle)
 - [Agreement with depthmapX](#agreement-with-depthmapx)
 - [Status](#status)
+- [한국어 메모](#한국어-메모)
 
 ## What it does
 
@@ -48,6 +51,30 @@ A cell where a measure is not defined (for example, integration where $RA = 0$) 
 **Not in v0.1.** Building the visibility graph from a plan (depthmapX does this step for now), merge links, local measures
 (neighbourhood size, clustering coefficient), Teklenburg's integration score, metric and angular analysis, axial and segment maps,
 agents, and a GUI.
+
+## How it is used
+
+A typical run, from a plan to a map of values:
+
+1. **Draw or export the plan** as a DXF file: walls and other things that block the view.
+2. **Make the visibility graph.** Lay a grid over the open space (for example, one cell every 0.5 m) and join each pair of cells that
+   can see each other. depthmapX does this step for now: `tools/make_oracle.sh` runs it and writes `edges.txt`.
+3. **Run spacedepth** on `edges.txt`. It writes one row of measures for each cell.
+4. **Colour the plan** by one measure, usually Integration [HH]: well-connected cells in warm colours, deep and secluded cells in cool ones.
+5. **Read the map against the design question.** Integration shows the places that are easy to reach and see from everywhere;
+   mean depth shows how many changes of view a place needs from the rest.
+
+Space syntax measures the *configuration* of a space, not people. Studies report that integration often goes together with
+how many people move through or stay in a place: Turner et al. (2001) found "some quantitative correspondence" between mean
+shortest path length and room occupancy in the Tate Gallery. Such results are correlations; they do not predict what one person does.
+
+## Where it can be useful
+
+- **Architecture schools and studios**: compare design options for a floor plan, find hidden or isolated rooms, and teach space syntax
+  with a small tool whose formulas are written out and checked.
+- **Game level design**: check a top-down map for chokepoints, dead ends and places that a player sees from far away, before playtests.
+- **Landscape and urban design**: study parks, plazas and campuses, where open ground makes visibility more important than corridors.
+- **Research**: a reference whose values are proved to equal their definitions, to check other tools or to compare papers.
 
 ## The measures
 
@@ -159,6 +186,14 @@ or a division by zero is easy to miss. Rattle lets the code carry its definition
   A separate lemma ([lemmas-standalone](lemmas-standalone/src/Lib.antt)) proves that such a labelling is the shortest-path distance,
   and that a cell with no label has no path from the source.
 
+Rattle was also interesting in itself, which is the other reason for this project:
+
+- It reads like Rust, but each function can carry a contract, and the contracts and proofs are written in AnTT, a proof assistant.
+- Its proofs are meant to reach down to the bytes of the executable on a formal model of x86 and Linux, through a verified compiler backend.
+- It is designed for proofs written with the help of AI models, which makes a small, well-defined numeric core a good first test.
+- It is a research preview: the compiler takes hours to build, the library is incomplete, and the Rattle README lists known holes.
+  spacedepth is a way to find out how far a small real project can go with it today.
+
 ## Clean-room approach
 
 spacedepth is written from the papers, not from the code of other space syntax software.
@@ -202,6 +237,9 @@ Work in progress. v0.1 is not released.
 | `reference/` | The Python reference implementation |
 | `tools/` | Scripts that make depthmapX reference data and compare results |
 
+GitHub's language bar shows the Rattle files as Rust, because GitHub does not know Rattle and Rattle follows Rust's syntax
+(see `.gitattributes`). The AnTT proof files are not counted.
+
 ## Building
 
 spacedepth needs a checkout of Rattle and its compiler, which is built from source (several hours).
@@ -212,6 +250,19 @@ bazel build //kernel                                       # build and prove the
 python3 reference/spacedepth_ref.py edges.txt out.csv      # the reference implementation
 python3 tools/compare.py out.csv data.csv                  # compare with a depthmapX export
 ```
+
+## 한국어 메모
+
+- **무엇인가요?** 공간구문론(space syntax)의 가시성 그래프 분석(VGA)에서 쓰는 전역 깊이 지표를 계산하는 도구입니다.
+  평면을 격자로 나누고, 각 칸이 다른 모든 칸에서 시선 몇 단계 만에 닿는지 계산해 깊이·평균 깊이·통합도를 냅니다.
+- **왜 Rattle인가요?** 계산 핵심이 정의대로 값을 낸다는 것을 컴파일러가 증명하게 하려고 썼습니다.
+  0으로 나누기, 오버플로, 범위 밖 접근이 없음도 증명 대상입니다. Rattle 자체가 흥미로운 연구용 언어라는 점도 이유입니다.
+- **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
+  depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
+- **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
+  Rattle 버전은 컴파일러를 소스에서 빌드하는 중이라 아직 완성되지 않았습니다. 진행 상황은 [Status](#status) 표에 있습니다.
+- **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.
+  다만 공간의 구조를 재는 도구이지, 사람 한 명의 행동을 예측하는 도구는 아닙니다.
 
 ## References
 

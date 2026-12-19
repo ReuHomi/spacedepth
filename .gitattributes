@@ -1,0 +1,6 @@
+# GitHub's language bar does not know Rattle (.rt) or AnTT (.antt).
+# Rattle follows Rust's syntax, so count .rt files as Rust.
+*.rt linguist-language=Rust linguist-detectable
+# The Python reference is an executable form of docs/SPEC.md, and tools/ holds helper scripts.
+reference/** linguist-documentation
+tools/** linguist-detectable=false
