@@ -223,6 +223,7 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Reference implementation in Python | Done. Agrees with depthmapX 0.10.0. |
 | Lemma: a breadth-first labelling is the shortest-path distance | Proved in AnTT. |
 | Rattle kernel (totals, exact MD, L, RA) | Proved: `bazel build //kernel` passes, and a wrong body makes it fail. |
+| CSR graph check (C5: `is_csr`) | Proved. |
 | Rattle breadth-first search | Draft. |
 | Command-line tool, float layer | Not started. |
 | Speed and memory against depthmapX | Not measured yet. |

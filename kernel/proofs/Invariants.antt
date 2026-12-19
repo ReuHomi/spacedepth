@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.kernel.crate.given use totals-given
-from Rattle.kernel.specs use total_depth, node_count
+from Rattle.kernel.crate.given use totals-given, targets_below-given, offsets_chain-given
+from Rattle.kernel.specs use total_depth, node_count, all_below, chain
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -19,4 +19,16 @@ totals = record {
     × (length now.d-iterator ≤ length now.depth.now)
     × (now.td ≤ (length now.depth.now - length now.d-iterator) * 4294967295)
     × (now.k ≤ length now.depth.now - length now.d-iterator);
+}
+
+-- The targets checked so far are all below n, so the answer is the answer for the rest.
+abbrev pub targets_below {𝓁} : targets_below-given {𝓁, _}
+targets_below = record {
+  loop-t = λ now. all_below now.n now.targets.now ≡ all_below now.n now.t-iterator;
+}
+
+-- The offsets checked so far went up from 0 to low, so the answer is the answer from low for the rest.
+abbrev pub offsets_chain {𝓁} : offsets_chain-given {𝓁, _}
+offsets_chain = record {
+  loop-x = λ now. chain 0 now.offsets.now now.end ≡ chain now.low now.x-iterator now.end;
 }

@@ -64,3 +64,39 @@ pub fn relative_asymmetry(td: u64, k: u64) -> Option<(u64, u64)>
         Some((2 * (td + 1 - k), (k - 1) * (k - 2)))
     }
 }
+
+/// Returns true if each target is less than `n`.
+pub fn targets_below(targets: &[u32], n: usize) -> bool
+    ensures { result ≡ specs.all_below n targets.now }
+{
+    for &t in targets {
+        if t as usize >= n {
+            return false;
+        }
+    }
+    true
+}
+
+/// Returns true if the offsets go up from 0, never down, and the last one is `end`.
+pub fn offsets_chain(offsets: &[usize], end: usize) -> bool
+    ensures { result ≡ specs.chain 0 offsets.now end }
+{
+    let mut low: usize = 0;
+    for &x in offsets {
+        if x < low {
+            return false;
+        }
+        low = x;
+    }
+    low == end
+}
+
+/// Returns true if `offsets` and `targets` make a graph in CSR form (docs/SPEC.md C5).
+pub fn is_csr(offsets: &[usize], targets: &[u32]) -> bool
+    ensures { result ≡ specs.is_csr offsets.now targets.now }
+{
+    if offsets.len() == 0 {
+        return false;
+    }
+    offsets_chain(offsets, targets.len()) && targets_below(targets, offsets.len() - 1)
+}

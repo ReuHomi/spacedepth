@@ -34,3 +34,21 @@ IsMeanShortestPath td k (Some r) = (1 ≤ k) × (r.0 ≡ td) × (r.1 ≡ k)
 abbrev pub IsRelativeAsymmetry : ℕ → ℕ → Option (ℕ × ℕ) → Type 0
 IsRelativeAsymmetry td k None = (k < 3) ⊎ (td + 1 < k)
 IsRelativeAsymmetry td k (Some r) = (3 ≤ k) × (k ≤ td + 1) × (r.0 ≡ 2 * (td + 1 - k)) × (r.1 ≡ (k - 1) * (k - 2))
+
+-- C5, a graph in compressed sparse row (CSR) form. The neighbours of u are
+-- targets[offsets[u] .. offsets[u + 1]], so there are (length offsets − 1) vertices.
+
+-- Each target is a vertex: it is less than n.
+abbrev pub all_below : ℕ → List ℕ → Bool
+all_below n [] = true
+all_below n (t ∷ rest) = ltb t n && all_below n rest
+
+-- The offsets go up from lo, never down, and the last one is hi.
+abbrev pub chain : ℕ → List ℕ → ℕ → Bool
+chain lo [] hi = eqb lo hi
+chain lo (x ∷ rest) hi = leb lo x && chain x rest hi
+
+-- The offsets are not empty, they go up from 0 to the number of targets, and each target is a vertex.
+abbrev pub is_csr : List ℕ → List ℕ → Bool
+is_csr offsets targets =
+  ltb 0 (length offsets) && (chain 0 offsets (length targets) && all_below (length offsets - 1) targets)
