@@ -1,13 +1,12 @@
 # Benchmark against depthmapX (first measurement)
 
-This is a first measurement on one plan. Read the limits in section 3 before you quote the numbers.
+This is a first measurement on three plans. Read the limits in section 3 before you quote the numbers.
 
 ## 1. Method
 
 | Item | Value |
 |---|---|
-| Plan | depthmapX test plan `gallery` (a DXF in its regression tests), without merge links |
-| Graph | 4332 cells, 443 724 undirected visibility edges (887 448 directed) |
+| Plans | three plans from depthmapX's test data (section 2) |
 | depthmapX | 0.10.0, commit `6824882e`, CMake `Release`. Step timed: `VGA -vm visibility -vg -vr n` on the prepared graph |
 | spacedepth | `bazel-bin/bench/bench` (`o3 = True`), on the same graph in CSR text form (`tools/to_csr.py`) |
 | Machine | cloud container, 4 cores, 15 GB memory, x86-64 Linux |
@@ -24,16 +23,29 @@ python3 tools/compare.py g.csv oracle/gallery_nolinks/data.csv
 
 ## 2. Results
 
-| Tool | Wall time (3 runs) | Peak memory |
-|---|---|---|
-| depthmapX VGA | 11.83 s, 11.64 s, 11.60 s | 20.4 MiB |
-| spacedepth bench | 2.01 s, 2.01 s, 2.00 s | 14.9 MiB |
+Three plans, 3 runs each (`python3 tools/bench_all.py DEPTHMAPXCLI WORKDIR PLAN...`):
 
-The breadth-first search from all 4332 cells, inside the bench, took 1.98 s (the bench prints it).
+| Plan | Cells | Directed edges | depthmapX VGA (s) | spacedepth bench (s) | depthmapX peak (MiB) | bench peak (MiB) | Agreement |
+|---|---|---|---|---|---|---|---|
+| gallery_nolinks | 4332 | 887448 | 11.51 / 11.55 / 11.57 | 2.00 / 2.01 / 2.01 | 20.4 | 14.9 | all cells, max rel err 6.9e-08 |
+| gallery_003 | 7643 | 2796086 | 42.23 / 42.05 / 42.11 | 9.86 / 9.82 / 9.90 | 33.6 | 45.6 | all cells, max rel err 7.1e-08 |
+| rect_002 | 2401 | 5762400 | 7.64 / 7.56 / 7.64 | 5.17 / 5.20 / 5.18 | 17.1 | 91.4 | all cells, max rel err 0.0e+00 |
 
-Agreement on all 4332 cells: node count equal; mean depth max relative error 6.89e-8;
-Integration [HH] max relative error 6.52e-8 (depthmapX writes 8 significant digits).
-TD and k are equal to the Python reference on every cell.
+- **gallery_nolinks**: `gallery.dxf`, grid 0.04, fill point 3.1,5.6, without merge links.
+- **gallery_003**: the same plan, grid 0.03.
+- **rect_002**: `rect1x1.graph` from depthmapX's performance tests, grid 0.02, fill point 0.5,0.5.
+  Every cell sees every other cell, so the graph is complete and dense.
+
+Agreement: node count, mean depth and Integration [HH] agree with depthmapX on every cell of all three
+plans (depthmapX writes 8 significant digits). On gallery_nolinks, TD and k are also equal to the Python
+reference on every cell.
+
+**Speed.** The bench is 1.5 to 5.8 times faster on these plans. Section 3 says why this is not yet a fair ratio.
+
+**Memory.** The bench uses more memory on the two denser plans. The cause is the driver, not the
+kernel: it reads the whole CSR text, then keeps every parsed number in a `Vec<u64>`, then copies them
+into the offsets and targets. The CSR arrays themselves need 4 bytes for each directed edge
+(5 762 400 × 4 B ≈ 22 MiB for rect_002). A driver that parses into the arrays directly removes the extra copies.
 
 ## 3. Limits of this measurement
 
@@ -41,7 +53,7 @@ TD and k are equal to the Python reference on every cell.
    columns, loads a `.graph` file and writes one. The bench computes only TD and k and prints them.
    So the ratio (about 5.8 times) is an upper bound on the speed-up of the shared part, not a fair
    ratio. A fair test needs the same set of measures on both sides.
-2. **One plan, one machine.** Requirement N2 asks for at least three plans and published variance.
+2. **Three plans, one machine.** The plans are small (at most 7643 cells). Requirement N1 asks for one million cells.
 3. **The float layer is in Python.** `tools/finish.py` computes MD, RA, RRA and Integration [HH] from
    the exact TD and k. Its time is not counted. The Rattle float layer is not written yet.
 4. **The I/O of the bench is not proved.** Only `kernel::is_csr`, `kernel::depths` and `kernel::totals` are.
