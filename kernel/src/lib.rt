@@ -1,0 +1,66 @@
+//! The proved core of spacedepth: step depths and the exact measures that come from them.
+//!
+//! See docs/SPEC.md. Each function here is total: it does not panic and it always returns.
+
+#![targets("x86_64-linux")]
+#![total]
+
+/// The depth of a vertex that the source cannot reach.
+pub const UNREACHED: u32 = 4294967295;
+
+/// Returns the total depth and the node count of one row of depths.
+///
+/// The total depth is the sum of the reached depths. The node count is the number of reached vertices,
+/// and it includes the source, whose depth is 0.
+pub fn totals(depth: &[u32]) -> (u64, u64)
+    requires { length depth.now < 4294967296 }
+    ensures sum { result.0 ≡ specs.total_depth depth.now }
+    ensures count { result.1 ≡ specs.node_count depth.now }
+{
+    let mut td: u64 = 0;
+    let mut k: u64 = 0;
+    for &d in depth {
+        if d != UNREACHED {
+            td += d as u64;
+            k += 1;
+        }
+    }
+    (td, k)
+}
+
+/// The mean depth TD / (k − 1), as the fraction (numerator, denominator). It exists only if k ≥ 2.
+pub fn mean_depth(td: u64, k: u64) -> Option<(u64, u64)>
+    ensures { specs.IsMeanDepth td k result }
+{
+    if k < 2 {
+        None
+    } else {
+        Some((td, k - 1))
+    }
+}
+
+/// The mean shortest path length TD / k of Turner et al. (2001), as a fraction. It exists only if k ≥ 1.
+pub fn mean_shortest_path(td: u64, k: u64) -> Option<(u64, u64)>
+    ensures { specs.IsMeanShortestPath td k result }
+{
+    if k < 1 {
+        None
+    } else {
+        Some((td, k))
+    }
+}
+
+/// The relative asymmetry 2 (TD − (k − 1)) / ((k − 1)(k − 2)), as a fraction.
+///
+/// It exists only if k ≥ 3 and TD ≥ k − 1. The second condition is always true for the depths of a graph,
+/// since each reached vertex other than the source has a depth of at least 1.
+pub fn relative_asymmetry(td: u64, k: u64) -> Option<(u64, u64)>
+    requires { (td < 9223372036854775808) × (k ≤ 4294967296) }
+    ensures { specs.IsRelativeAsymmetry td k result }
+{
+    if k < 3 || td + 1 < k {
+        None
+    } else {
+        Some((2 * (td + 1 - k), (k - 1) * (k - 2)))
+    }
+}

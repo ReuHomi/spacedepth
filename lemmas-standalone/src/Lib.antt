@@ -1,0 +1,53 @@
+-- A breadth-first labelling is the shortest-path distance.
+--
+-- `adj u w` says that there is an edge from u to w. `d u` is the label of u: `some a` for depth a,
+-- `None` for a vertex that the search did not reach. The four local conditions below are what the
+-- Rattle code proves about its output. This file shows that they pin down the distance.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from std.Option use Option, none, none-ne-some, some, some-injective
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+
+-- A walk with n edges from s to u.
+pub data Walk (adj : ℕ → ℕ → Type 0) (s : ℕ) : ℕ → ℕ → Type 0 where
+  here : Walk adj s s zero
+  step : {u w n : ℕ} → Walk adj s u n → adj u w → Walk adj s w (suc n)
+
+pub record IsBfsLabel (adj : ℕ → ℕ → Type 0) (s : ℕ) (d : ℕ → Option ℕ) : Type 0 where
+  source : d s ≡ some zero
+  only_source : (u : ℕ) → d u ≡ some zero → u ≡ s
+  close : (u w a : ℕ) → adj u w → d u ≡ some a → (b : ℕ) × (d w ≡ some b) × (b ≤ suc a)
+  parent : (u a : ℕ) → d u ≡ some (suc a) → (w : ℕ) × adj w u × (d w ≡ some a)
+
+mod _ {adj : ℕ → ℕ → Type 0} {s : ℕ} {d : ℕ → Option ℕ} (label : IsBfsLabel adj s d) where
+
+  -- Each label is the length of some walk.
+  pub label_has_walk : (a u : ℕ) → d u ≡ some a → Walk adj s u a
+  label_has_walk zero u e = subst (λ v. Walk adj s v zero) (sym (label.only_source u e)) here
+  label_has_walk (suc a) u e =
+    let p = label.parent u a e in
+    step (label_has_walk a p.0 p.2) p.1
+
+  -- No walk is shorter than the label, and each vertex with a walk has a label.
+  pub walk_bounds_label : {u n : ℕ} → Walk adj s u n → (a : ℕ) × (d u ≡ some a) × (a ≤ n)
+  walk_bounds_label here = (zero, label.source, omega)
+  walk_bounds_label (step w e) =
+    let r = walk_bounds_label w in
+    let c = label.close _ _ r.0 e r.1 in
+    (c.0, c.1, omega (r.2, c.2))
+
+  -- The label of a reached vertex is the length of a shortest walk.
+  pub label_is_distance : (u a : ℕ) → d u ≡ some a
+    → Walk adj s u a × ((n : ℕ) → Walk adj s u n → a ≤ n)
+  label_is_distance u a e =
+    (label_has_walk a u e,
+     λ n w. let r = walk_bounds_label w in
+            let same : r.0 ≡ a = some-injective _ _ (sym r.1 ∙ e) in
+            rw (← same) r.2)
+
+  -- The search reaches every vertex that has a walk from the source.
+  pub unreached_has_no_walk : (u n : ℕ) → d u ≡ none → Walk adj s u n → ⊥
+  unreached_has_no_walk u n e w =
+    let r = walk_bounds_label w in
+    none-ne-some _ (sym e ∙ r.1)

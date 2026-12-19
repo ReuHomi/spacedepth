@@ -1,0 +1,36 @@
+-- The vocabulary of the kernel's contracts. See docs/SPEC.md, section 4.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+
+-- The depth of a vertex that the source cannot reach (u32::MAX in the code).
+abbrev pub unreached : ℕ
+unreached = 4294967295
+
+-- TD: the sum of the reached depths.
+abbrev pub total_depth : List ℕ → ℕ
+total_depth [] = 0
+total_depth (d ∷ rest) = cond (eqb d unreached) 0 d + total_depth rest
+
+-- k: the number of reached vertices.
+abbrev pub node_count : List ℕ → ℕ
+node_count [] = 0
+node_count (d ∷ rest) = cond (eqb d unreached) 0 1 + node_count rest
+
+-- MD = TD / (k − 1), defined for k ≥ 2.
+abbrev pub IsMeanDepth : ℕ → ℕ → Option (ℕ × ℕ) → Type 0
+IsMeanDepth td k None = k < 2
+IsMeanDepth td k (Some r) = (2 ≤ k) × (r.0 ≡ td) × (r.1 ≡ k - 1)
+
+-- L = TD / k (Turner et al. 2001), defined for k ≥ 1.
+abbrev pub IsMeanShortestPath : ℕ → ℕ → Option (ℕ × ℕ) → Type 0
+IsMeanShortestPath td k None = k < 1
+IsMeanShortestPath td k (Some r) = (1 ≤ k) × (r.0 ≡ td) × (r.1 ≡ k)
+
+-- RA = 2 (TD − (k − 1)) / ((k − 1)(k − 2)), defined for k ≥ 3 and TD ≥ k − 1.
+abbrev pub IsRelativeAsymmetry : ℕ → ℕ → Option (ℕ × ℕ) → Type 0
+IsRelativeAsymmetry td k None = (k < 3) ⊎ (td + 1 < k)
+IsRelativeAsymmetry td k (Some r) = (3 ≤ k) × (k ≤ td + 1) × (r.0 ≡ 2 * (td + 1 - k)) × (r.1 ≡ (k - 1) * (k - 2))

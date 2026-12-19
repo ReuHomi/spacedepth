@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.kernel.crate.given use totals-given
+from Rattle.kernel.specs use total_depth, node_count
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+
+-- What is left to add, plus what is added, is the whole. The sums stay small: each of the
+-- (length − left) depths so far is at most 2^32 − 1.
+abbrev pub totals {𝓁} : totals-given {𝓁, _}
+totals = record {
+  loop-d = λ now.
+    (now.td + total_depth now.d-iterator ≡ total_depth now.depth.now)
+    × (now.k + node_count now.d-iterator ≡ node_count now.depth.now)
+    × (length now.d-iterator ≤ length now.depth.now)
+    × (now.td ≤ (length now.depth.now - length now.d-iterator) * 4294967295)
+    × (now.k ≤ length now.depth.now - length now.d-iterator);
+}

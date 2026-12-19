@@ -1,0 +1,4 @@
+bazel-*
+/oracle/
+__pycache__/
+user.bazelrc

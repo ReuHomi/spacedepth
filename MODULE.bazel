@@ -1,0 +1,9 @@
+"""spacedepth: step-depth measures of space syntax, written in Rattle."""
+
+module(name = "spacedepth")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle/rattle",  # A checkout of github.com/anthropics/rattle. Change this path for your checkout.
+)

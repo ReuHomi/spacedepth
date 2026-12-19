@@ -1,0 +1,120 @@
+# spacedepth: specification of the first core (v0.1)
+
+This document uses ASD-STE100 Simplified Technical English where possible.
+
+## 1. Purpose
+
+spacedepth calculates step-depth measures on a visibility graph.
+The measures come from published space syntax papers (section 6).
+The code is written in Rattle. Rattle proves the contracts of the code.
+
+spacedepth is a clean-room implementation:
+
+- Do not read the source code of depthmapX or other space syntax software.
+- Use only the papers in section 6 to define the measures.
+- Use depthmapX only as a black box. Compare its output files with the output of spacedepth.
+
+## 2. Scope of v0.1
+
+Included:
+
+1. Read a visibility graph as a list of vertices and undirected edges.
+2. For each vertex, calculate the step depth to all other vertices (breadth-first search).
+3. For each vertex, calculate the measures in section 4.
+4. Write one CSV row for each vertex.
+
+Not included (not in v0.1):
+
+- DXF import, grids, and the visibility calculation (floating-point geometry).
+- `.graph` files of depthmapX.
+- Isovists, axial maps, segment maps, agents, scripts, GUI.
+- Local measures (clustering coefficient, control, controllability).
+- Metric and angular VGA.
+- Merge links (the LINK mode of depthmapX). The depthmapX connection export does not include them. Thus a graph with merge links gives different results.
+
+## 3. Input
+
+The input is a text file:
+
+- Line 1: the vertex count `n`.
+- Each subsequent line: two vertex indices `a b`, with `0 ≤ a, b < n`. The line is one undirected edge.
+
+Rules:
+
+- If an index is out of range, the program stops with an error message and exit code 2. The program does not write an output file.
+- If a line has a syntax error, the program stops with an error message and exit code 2.
+- Self-loops (`a = b`) and duplicate edges are permitted. They do not change the depths.
+
+A converter script (`tools/`) changes the depthmapX connection export into this format.
+
+## 4. Measures
+
+For a vertex `v`:
+
+- `R(v)` is the set of vertices that `v` can reach, including `v`.
+- `k(v) = |R(v)|` is the node count of the component of `v`.
+- `d(v, u)` is the smallest number of edges on a path from `v` to `u`.
+
+| Name | Definition | Condition | Source |
+|---|---|---|---|
+| Node count `k` | `|R(v)|` | always | — |
+| Total depth `TD` | `Σ_{u ∈ R(v)} d(v, u)` | always | Teklenburg et al. (1993), section 2.1 |
+| Mean depth `MD` | `TD / (k − 1)` | `k ≥ 2` | Teklenburg et al. (1993), equation (1) |
+| Mean shortest path length `L` | `TD / k` | `k ≥ 1` | Turner et al. (2001), page 114 (see note 1) |
+| Relative asymmetry `RA` | `2 (MD − 1) / (k − 2)` | `k ≥ 3` | Teklenburg et al. (1993), equation (5) |
+| Diamond value `D_k` | `2 [k (log2((k + 2) / 3) − 1) + 1] / ((k − 1)(k − 2))` | `k ≥ 3` | Teklenburg et al. (1993), equation (6), from Krüger (1989) |
+| Real relative asymmetry `RRA` | `RA / D_k` | `k ≥ 3` | Teklenburg et al. (1993), equation (7) |
+| Integration `[HH]` | `1 / RRA` | `k ≥ 3` and `RA > 0` | see note 2 |
+
+Note 1. Turner et al. (2001) write `L_i = (1/|V|) Σ_{v_j ∈ V} d_ij`. The sum includes `d_ii = 0`, and the divisor is `|V|`, not `|V| − 1`.
+The paper does not tell what to do when the graph is not connected. spacedepth uses the component of `v`: `|V|` becomes `k`.
+Thus `L` and `MD` are different: `L = MD (k − 1) / k`. depthmapX shows `MD` as "Visual Mean Depth". It does not show `L`.
+
+Note 2. Teklenburg et al. (1993) say: "low numbers [of RA and RRA] indicate high integration". The use of `1 / RRA` as the
+integration value is the convention of depthmapX ("Visual Integration [HH]"). The two papers in section 6 do not state it.
+
+If a condition is not true, the output cell is empty. The program must not divide by zero.
+
+### 4.1 Exact part and float part
+
+`TD`, `k`, `MD`, `L` and `RA` are rational numbers. spacedepth calculates them exactly:
+
+- `MD = TD / (k − 1)`
+- `L = TD / k`
+- `RA = 2 (TD − (k − 1)) / ((k − 1)(k − 2))`
+
+The proofs apply to these exact values.
+
+`D_k` contains a logarithm. Rattle cannot prove facts about the value of a logarithm.
+Thus `D_k`, `RRA` and `Integration [HH]` are in a separate float layer.
+For the float layer, Rattle proves only that no value is NaN.
+
+## 5. Contracts to prove
+
+| ID | Claim |
+|---|---|
+| C1 | The program does not panic and always stops (`#[total]` where possible). |
+| C2 | The depth array is the breadth-first distance: `depth[u] = d(v, u)` for each reachable `u`, and "unreachable" for all other `u`. |
+| C3 | `TD(v)` is the sum of the depths of the reachable vertices. `k(v)` is their count. |
+| C4 | Each division has a non-zero divisor. Cells for which the condition in section 4 is false are empty. |
+| C5 | An input with an out-of-range index or a syntax error gives an error. It does not give a partial output. |
+
+C2 is the most difficult claim. If C2 is not proved in v0.1, the README must say so.
+
+## 6. Sources
+
+Primary sources, read for this specification:
+
+- Turner, A., Doxa, M., O'Sullivan, D. and Penn, A. (2001). From isovists to visibility graphs: a methodology for the analysis of architectural space. *Environment and Planning B: Planning and Design*, 28(1), 103–121. doi:10.1068/b2684. Open-access copy: UCL Discovery, eprint 160. (The visibility graph; neighbourhood size; clustering coefficient; mean shortest path length.)
+- Teklenburg, J. A. F., Timmermans, H. J. P. and van Wagenberg, A. F. (1993). Space syntax: standardised integration measures and some simulations. *Environment and Planning B: Planning and Design*, 20(3), 347–357. doi:10.1068/b200347. Open-access copy: TU/e research portal. (Total depth, mean depth, RA, D_L, RRA.)
+
+Sources that these papers cite, not read directly:
+
+- Hillier, B. and Hanson, J. (1984). *The Social Logic of Space*. Cambridge University Press. (RA and RRA come from this book.)
+- Krüger, M. J. T. (1989). On node and axial grid maps, distance measures and related topics. Paper for the European Conference on the Representation and Management of Urban Change, Cambridge. (The closed formula for D_L.)
+
+Status of the formulas:
+
+- All formulas in section 4 are checked against the two primary sources (2026-12-19).
+- The TU/e copy of Teklenburg et al. (1993) does not contain pages 354–355. These pages define the integration score `I` (equation 14), which depthmapX shows as "Visual Integration [Tekl]". Thus `I` is not in v0.1.
+- Test result (2026-12-19): the Python reference (`reference/spacedepth_ref.py`) agrees with depthmapX 0.10.0 on `testdata/gallery.dxf` (grid 0.04, no links, 4332 vertices). Node count: equal. Mean depth and Integration [HH]: maximum relative error 7e-8. depthmapX stores these values as 32-bit floats.
