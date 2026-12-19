@@ -46,6 +46,10 @@ kernel: it reads the whole CSR text, then keeps every parsed number in a `Vec<u6
 into the offsets and targets. The CSR arrays themselves need 4 bytes for each directed edge
 (5 762 400 × 4 B ≈ 22 MiB for rect_002). A driver that parses into the arrays directly removes the extra copies.
 
+The command-line tool (`cli/`) parses into 32-bit numbers and needs less: 13.0 MiB, 36.2 MiB and
+69.7 MiB on the three plans, with the same times (2.00 s, 9.85 s, 5.20 s). It is still above depthmapX
+on the two denser plans, because it reads the whole edge file into memory first.
+
 ## 3. Limits of this measurement
 
 1. **Not the same work.** The depthmapX VGA step also computes entropy, relativised entropy and other

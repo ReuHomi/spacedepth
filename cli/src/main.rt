@@ -1,0 +1,187 @@
+//! `spacedepth EDGES OUT_CSV`: the global step-depth measures of each vertex of a graph.
+//!
+//! EDGES is text: the vertex count n, then one undirected edge `a b` per line, with 0 ≤ a, b < n.
+//! OUT_CSV gets `index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh`.
+//! An empty cell means that the measure is not defined (docs/SPEC.md).
+//!
+//! Exit status (requirement N5): 0 for success, 2 for bad input, 1 for other errors.
+//! A failed run writes no output file and leaves an old one as it was (requirement N4): the output
+//! goes to OUT_CSV.tmp first, and is renamed only when it is complete.
+
+use std::env;
+use std::fs;
+
+const DONE: u8 = 0;
+const FAILED: u8 = 1;
+const BAD_INPUT: u8 = 2;
+
+/// The largest number that a vertex count or an index may have.
+const LARGEST: u64 = 4294967294;
+
+/// Reads whitespace-separated decimal numbers. None if a byte is not a digit or a space,
+/// or if a number is above LARGEST.
+fn numbers(bytes: &[u8]) -> Option<Vec<u32>> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut value: u64 = 0;
+    let mut inside = false;
+    for &b in bytes {
+        if b >= b'0' && b <= b'9' {
+            if value > LARGEST {
+                return None;
+            }
+            value = value * 10 + (b - b'0') as u64;
+            inside = true;
+        } else if b == b' ' || b == b'\n' || b == b'\r' || b == b'\t' {
+            if inside {
+                if value > LARGEST {
+                    return None;
+                }
+                out.push(value as u32);
+                value = 0;
+                inside = false;
+            }
+        } else {
+            return None;
+        }
+    }
+    if inside {
+        if value > LARGEST {
+            return None;
+        }
+        out.push(value as u32);
+    }
+    Some(out)
+}
+
+/// A CSV cell: the number, or nothing.
+fn cell(x: Option<f64>) -> String {
+    match x {
+        Some(value) => format!("{}", value),
+        None => String::new(),
+    }
+}
+
+#[unconfined]
+fn complain(message: &str) {
+    eprintln!("spacedepth: {}", message);
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let Some(input) = env::args().nth(1) else {
+        complain("usage: spacedepth EDGES OUT_CSV");
+        return BAD_INPUT;
+    };
+    let Some(output) = env::args().nth(2) else {
+        complain("usage: spacedepth EDGES OUT_CSV");
+        return BAD_INPUT;
+    };
+    let Ok(bytes) = fs::read(&input) else {
+        complain("cannot read the edge file");
+        return FAILED;
+    };
+    let Some(all) = numbers(&bytes) else {
+        complain("the edge file may hold only decimal numbers below 4294967295 and spaces");
+        return BAD_INPUT;
+    };
+    if all.len() == 0 || all.len() % 2 != 1 {
+        complain("the edge file must hold n, then two numbers for each edge");
+        return BAD_INPUT;
+    }
+    let n = all[0] as usize;
+    if n == 0 {
+        complain("the graph has no vertex");
+        return BAD_INPUT;
+    }
+
+    // Count the neighbours of each vertex, at offsets[u + 1]. Each undirected edge counts twice.
+    let mut offsets: Vec<usize> = Vec::new();
+    while offsets.len() < n + 1 {
+        offsets.push(0);
+    }
+    let mut i = 1;
+    while i < all.len() {
+        assert!(i + 1 < all.len());
+        let a = all[i] as usize;
+        let b = all[i + 1] as usize;
+        if a >= n || b >= n {
+            complain("an edge names a vertex that is not below n");
+            return BAD_INPUT;
+        }
+        assert!(a + 1 < offsets.len() && b + 1 < offsets.len());
+        assert!(offsets[a + 1] < all.len());
+        offsets[a + 1] += 1;
+        assert!(offsets[b + 1] < all.len());
+        offsets[b + 1] += 1;
+        i += 2;
+    }
+    // Make the counts into offsets.
+    let mut u = 1;
+    while u < offsets.len() {
+        assert!(u >= 1);
+        assert!(offsets[u - 1] <= all.len() && offsets[u] <= all.len());
+        offsets[u] += offsets[u - 1];
+        u += 1;
+    }
+    // Put each neighbour at the next free slot of its vertex.
+    assert!(n < offsets.len());
+    let m = offsets[n];
+    let mut targets: Vec<u32> = Vec::new();
+    while targets.len() < m {
+        targets.push(0);
+    }
+    let mut next: Vec<usize> = Vec::new();
+    let mut v = 0;
+    while v < n {
+        assert!(v < offsets.len());
+        next.push(offsets[v]);
+        v += 1;
+    }
+    let mut j = 1;
+    while j < all.len() {
+        assert!(j + 1 < all.len());
+        let a = all[j] as usize;
+        let b = all[j + 1] as usize;
+        assert!(a < next.len() && b < next.len());
+        assert!(next[a] < targets.len());
+        targets[next[a]] = b as u32;
+        next[a] += 1;
+        assert!(next[b] < targets.len());
+        targets[next[b]] = a as u32;
+        next[b] += 1;
+        j += 2;
+    }
+    if !kernel::is_csr(&offsets, &targets) || offsets.len() >= 4294967296 {
+        complain("internal error: the graph is not in CSR form");
+        return FAILED;
+    }
+
+    let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh\n");
+    let mut source = 0;
+    while source < n {
+        assert!(source + 1 < offsets.len());
+        let depth = kernel::depths(&offsets, &targets, source);
+        let (td, k) = kernel::totals(&depth);
+        assert!(td < 9223372036854775808 && k <= 4294967296);
+        let md = kernel::mean_depth(td, k).and_then(|(a, b)| kernel::ratio(a, b));
+        let l = kernel::mean_shortest_path(td, k).and_then(|(a, b)| kernel::ratio(a, b));
+        let ra = kernel::relative_asymmetry(td, k).and_then(|(a, b)| kernel::ratio(a, b));
+        let rra = kernel::real_relative_asymmetry(td, k);
+        let ihh = kernel::integration_hh(td, k);
+        text.push_str(&format!("{},{},{},{},{},{},{},{}\n", source, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh)));
+        source += 1;
+    }
+
+    let temporary = format!("{}.tmp", output);
+    if fs::write(&temporary, text.as_bytes()).is_err() {
+        let _ = fs::remove_file(&temporary);
+        complain("cannot write the output file");
+        return FAILED;
+    }
+    if fs::rename(&temporary, &output).is_err() {
+        let _ = fs::remove_file(&temporary);
+        complain("cannot rename the output file into place");
+        return FAILED;
+    }
+    DONE
+}

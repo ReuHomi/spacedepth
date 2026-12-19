@@ -48,7 +48,7 @@ each loop ends (each has a measure), and the counter `left` is the number of unr
 | Claim | Where it will be | State |
 |---|---|---|
 | How close the floats are to the exact values | float layer | Not proved; checked by tests against the Python reference and depthmapX. |
-| The command-line tool (reading files, writing CSV) | M1 | Not written. |
+| The command-line tool's own code (parsing, building CSR, writing the file) | `cli/` | Proved memory-safe and free of overflow by Rattle, with no contracts. The CSR arrays it builds are checked at run time by the proved `is_csr`. |
 
 ## 3. Axioms
 
@@ -69,3 +69,13 @@ A proof is only as good as the tools that check it. These parts are trusted, not
 5. **The compiler binary.** It was bootstrapped from anthropics/rattle commit `3237c14`. Stages 4 and 5 were byte-equal. SHA-256 `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`.
 
 The backend (MIR to machine code) is verified by Rattle itself.
+
+## 5. Contracts of SPEC.md
+
+| Contract | State |
+|---|---|
+| C1 No panic, always stops | Proved for every kernel function (`#[total]`). The CLI and the bench are not `#[total]`; their `assert!`s guard facts that the code makes true. |
+| C2 Depths are the breadth-first distances | Proved (`depths` + `proofs/Distance.antt`). |
+| C3 TD and k | Proved (`totals`). |
+| C4 Non-zero divisors, empty cells where undefined | Proved for the exact measures (`IsMeanDepth`, `IsMeanShortestPath`, `IsRelativeAsymmetry`); the float functions return None there, and never NaN. |
+| C5 Bad input gives an error, no partial output | `is_csr` is proved. The CLI's parsing errors (exit 2) and the write-then-rename are tested, not proved. |
