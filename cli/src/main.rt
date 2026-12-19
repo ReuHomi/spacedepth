@@ -1,7 +1,8 @@
 //! `spacedepth EDGES OUT_CSV`: the global step-depth measures of each vertex of a graph.
 //!
 //! EDGES is text: the vertex count n, then one undirected edge `a b` per line, with 0 ≤ a, b < n.
-//! OUT_CSV gets `index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh`.
+//! OUT_CSV gets `index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,
+//! connectivity,clustering_coefficient`.
 //! An empty cell means that the measure is not defined (docs/SPEC.md).
 //!
 //! Exit status (requirement N5): 0 for success, 2 for bad input, 1 for other errors.
@@ -156,7 +157,15 @@ fn main() -> u8 {
         return FAILED;
     }
 
-    let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh\n");
+    let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient\n");
+    let mut mark: Vec<bool> = Vec::new();
+    while mark.len() < n {
+        mark.push(false);
+    }
+    if targets.len() >= 4294967296 {
+        complain("the graph has too many edges");
+        return BAD_INPUT;
+    }
     let mut source = 0;
     while source < n {
         assert!(source + 1 < offsets.len());
@@ -168,7 +177,14 @@ fn main() -> u8 {
         let ra = kernel::relative_asymmetry(td, k).and_then(|(a, b)| kernel::ratio(a, b));
         let rra = kernel::real_relative_asymmetry(td, k);
         let ihh = kernel::integration_hh(td, k);
-        text.push_str(&format!("{},{},{},{},{},{},{},{}\n", source, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh)));
+        // Neighbourhood size and clustering coefficient (Turner et al. 2001, pp. 109-110).
+        assert!(source + 1 < offsets.len() && offsets[source] <= offsets[source + 1]);
+        let size = (offsets[source + 1] - offsets[source]) as u64;
+        assert!(mark.len() + 1 == offsets.len());
+        let links = kernel::cluster_links(&offsets, &targets, source, &mut mark);
+        assert!(size < 4294967296);
+        let clustering = if size >= 2 { kernel::ratio(links, size * (size - 1)) } else { None };
+        text.push_str(&format!("{},{},{},{},{},{},{},{},{},{}\n", source, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh), size, cell(clustering)));
         source += 1;
     }
 

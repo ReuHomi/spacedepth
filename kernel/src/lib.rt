@@ -236,3 +236,43 @@ pub fn integration_hh(td: u64, k: u64) -> Option<f64>
     }
     Some(dk / ra)
 }
+
+/// The number of lines of sight among the neighbours of v, counted as ordered pairs (j, k):
+/// the dividend of the clustering coefficient of Turner et al. (2001), p. 110.
+/// `mark` must hold n values that are all false; it is all false again on return.
+pub fn cluster_links(offsets: &[usize], targets: &[u32], v: usize, mark: &mut Vec<bool>) -> u64
+    requires csr { specs.is_csr offsets.now targets.now ≡ true }
+    requires small { length offsets.now < 4294967296 }
+    requires from { v + 1 < length offsets.now }
+    requires marks { length mark.old + 1 ≡ length offsets.now }
+    requires edges { length targets.now < 4294967296 }
+    ensures marks { length mark.new ≡ length mark.old }
+{
+    let lo = offsets[v];
+    let hi = offsets[v + 1];
+    let mut e = lo;
+    while e < hi {
+        mark[targets[e] as usize] = true;
+        e += 1;
+    }
+    let mut links: u64 = 0;
+    let mut f = lo;
+    while f < hi {
+        let j = targets[f] as usize;
+        let mut g = offsets[j];
+        let end = offsets[j + 1];
+        while g < end {
+            if mark[targets[g] as usize] {
+                links += 1;
+            }
+            g += 1;
+        }
+        f += 1;
+    }
+    let mut h = lo;
+    while h < hi {
+        mark[targets[h] as usize] = false;
+        h += 1;
+    }
+    links
+}

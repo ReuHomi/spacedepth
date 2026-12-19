@@ -25,6 +25,10 @@ All functions are `#[total]`: each one returns, and no input that meets its `req
 | `ratio` | — | never NaN; None if den is 0 or a number is above 2^53 | — |
 | `real_relative_asymmetry` (RRA) | TD < 2^63, k ≤ 2^32 | never NaN; None where RA is not defined | — |
 | `integration_hh` | TD < 2^63, k ≤ 2^32 | never NaN; None where RA is not defined or is 0 | — |
+| `cluster_links` (dividend of C_i) | `is_csr`, fewer than 2^32 offsets and targets, `mark` has n values | `mark` keeps its length | — |
+
+`cluster_links` is proved safe (no index out of bounds, no overflow) and total. Its count is not yet
+proved equal to the definition; it is checked against depthmapX (every cell of gallery_nolinks).
 
 The float functions prove that they never give a NaN and never panic. They do not prove how close
 the float is to the exact value: that is checked by tests. On gallery_nolinks the Rattle floats are

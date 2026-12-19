@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.kernel.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given
+from Rattle.kernel.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, cluster_links-given
 from Rattle.kernel.specs use total_depth, node_count, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow
 from native.List use get_elem?
 from Prim.Native.Nat use suc, zero
@@ -84,4 +84,22 @@ depths = record {
     × ((e' w : ℕ) → now.e-initial ≤ e' → e' < now.e → get_elem? now.targets.now e' ≡ Some w
         → (b : ℕ) × (get_elem? now.depth w ≡ Some b) × (b ≤ now.level + 1));
   loop-e-measure = λ now. now.end - now.e;
+}
+
+-- The clustering count. Each loop keeps the sizes, the end of the run that it scans, and a bound
+-- on links: each neighbour j adds at most m = length targets.
+abbrev pub cluster_links {𝓁} : cluster_links-given {𝓁, _}
+cluster_links = record {
+  loop-e = λ now. (length now.mark.old + 1 ≡ length now.offsets.now) × (now.hi ≤ length now.targets.now);
+  loop-e-measure = λ now. now.hi - now.e;
+  loop-f = λ now. (length now.mark.old + 1 ≡ length now.offsets.now) × (now.hi ≤ length now.targets.now)
+    × (now.lo ≤ now.f) × (now.links ≤ (now.f - now.lo) * length now.targets.now);
+  loop-f-measure = λ now. now.hi - now.f;
+  loop-g = λ now. (length now.mark.old + 1 ≡ length now.offsets.now) × (now.hi ≤ length now.targets.now)
+    × (now.lo ≤ now.f) × (now.f < now.hi) × (now.end ≤ length now.targets.now)
+    × (now.g-initial ≤ now.g) × (now.links ≤ (now.f - now.lo) * length now.targets.now + (now.g - now.g-initial))
+    × (now.g - now.g-initial ≤ length now.targets.now);
+  loop-g-measure = λ now. now.end - now.g;
+  loop-h = λ now. (length now.mark.old + 1 ≡ length now.offsets.now) × (now.hi ≤ length now.targets.now);
+  loop-h-measure = λ now. now.hi - now.h;
 }

@@ -227,6 +227,7 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and each depth is the shortest-path distance (C2). |
 | Float layer (D_k, RRA, Integration [HH]) | Proved to never give a NaN. Accuracy checked by tests. |
 | Benchmark driver (`bench/`), reads CSR, prints all measures | Works. Its I/O code is not proved. |
+| Neighbourhood size and clustering coefficient (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan. Proved safe; the count is not yet proved equal to its definition. |
 | Command-line tool (`cli/`): edge list in, CSV out | Works; agrees with depthmapX on the three test plans. Its own code (parsing, building the CSR arrays, writing the file) is proved memory-safe, with no contracts. |
 | Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
 

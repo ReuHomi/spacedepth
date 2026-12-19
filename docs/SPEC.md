@@ -65,6 +65,8 @@ For a vertex `v`:
 | Diamond value `D_k` | `2 [k (log2((k + 2) / 3) − 1) + 1] / ((k − 1)(k − 2))` | `k ≥ 3` | Teklenburg et al. (1993), equation (6), from Krüger (1989) |
 | Real relative asymmetry `RRA` | `RA / D_k` | `k ≥ 3` | Teklenburg et al. (1993), equation (7) |
 | Integration `[HH]` | `1 / RRA` | `k ≥ 3` and `RA > 0` | see note 2 |
+| Neighbourhood size `k_i` (connectivity) | `|N_i|`, `N_i = {v_j : e_ij ∈ E}` (not `v_i` itself) | always | Turner et al. (2001), page 109 |
+| Clustering coefficient `C_i` | `|{e_jk : v_j, v_k ∈ N_i ∧ e_jk ∈ E}| / (k_i (k_i − 1))` | `k_i ≥ 2` | Turner et al. (2001), page 110 (see note 3) |
 
 Note 1. Turner et al. (2001) write `L_i = (1/|V|) Σ_{v_j ∈ V} d_ij`. The sum includes `d_ii = 0`, and the divisor is `|V|`, not `|V| − 1`.
 The paper does not tell what to do when the graph is not connected. spacedepth uses the component of `v`: `|V|` becomes `k`.
@@ -72,6 +74,11 @@ Thus `L` and `MD` are different: `L = MD (k − 1) / k`. depthmapX shows `MD` as
 
 Note 2. Teklenburg et al. (1993) say: "low numbers [of RA and RRA] indicate high integration". The use of `1 / RRA` as the
 integration value is the convention of depthmapX ("Visual Integration [HH]"). The two papers in section 6 do not state it.
+
+Note 3. In the clustering coefficient, `e_jk` is an ordered pair: each line of sight between two neighbours counts
+twice, once as `(j, k)` and once as `(k, j)`. The paper says that `C_i` "will tend to one" for a convex isovist, which is
+true only with this count, since the divisor `k_i (k_i − 1)` counts ordered pairs. depthmapX ("Visual Clustering
+Coefficient") agrees with this reading on every cell of the gallery plan.
 
 If a condition is not true, the output cell is empty. The program must not divide by zero.
 
