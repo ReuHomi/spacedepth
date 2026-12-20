@@ -150,6 +150,32 @@ rect1x1 goes out through its walls. With merge links, the global measures equal 
 of `gallery_connected.graph`, and with those two plus the two of `gallery_connected_merge_links.txt` (depthmapX's own
 regression case).
 
+## 4.3 Metric analysis and point moments (M4, in part)
+
+With `--metric`, the plan mode adds these columns (Turner 2004, pp. 10–11, 13–14 and 18). All lengths are exact
+integers in nano-units, printed as exact decimals; each edge length is rounded once to the nearest nano-unit.
+
+| Column | Definition |
+|---|---|
+| `metric_node_count` | the vertices that the vertex can reach, itself included (`k`) |
+| `metric_mean_shortest_path_distance` | the mean, over the other `k − 1` reached vertices, of the shortest path length through the visibility graph, where each edge costs the distance between its points (Dijkstra) |
+| `metric_mean_straight_line_distance` | the mean, over the other `k − 1` reached vertices, of the straight-line distance |
+| `point_first_moment` | the sum of the distances to the visible points |
+| `point_second_moment` | the sum of the squared distances to the visible points (exact, no square root) |
+
+Note 8. The handbook says "the mean" of the distances "to each other location"; spacedepth divides by `k − 1`.
+depthmapX divides the straight-line sum by `k`; with that change, spacedepth agrees with it within 2.3 × 10⁻⁶ on gallery.
+The handbook calls the moments "isovist moment of inertia ... calculated using the points" and gives the formulas in an
+appendix that the draft does not have; the sums above agree with depthmapX's "Point First Moment" and "Point Second
+Moment" within 10⁻⁷ on every cell of gallery.
+
+Note 9. spacedepth's shortest paths equal an independent Dijkstra in Python within 10⁻⁹. depthmapX's "Metric Mean
+Shortest-Path Distance" is larger by up to 0.4 % on gallery: its paths are not always the shortest. spacedepth follows the
+definition ("the shortest metric path").
+
+Not yet: the mean shortest-path angle and depthmapX's "Penn distance" (the handbook gives no formula, and the angle
+depends on which of several shortest paths is taken), angular VGA, and isovist polygon measures.
+
 ## 5. Contracts to prove
 
 | ID | Claim |

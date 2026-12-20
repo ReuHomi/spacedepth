@@ -600,3 +600,168 @@ pub fn merge(graph: &spacedepth::Graph, links: &[(usize, usize)]) -> Option<(spa
     let merged = spacedepth::Graph::from_edges(count, &edges)?;
     Some((merged, of))
 }
+
+// ---- Metric analysis (M4): Turner (2004), pp. 13-14 and 18.
+
+/// The square root of n, rounded to the nearest integer (halves cannot occur for integers).
+/// Newton's method from a start above the root: about 7 steps for 128 bits.
+fn root(n: u128) -> u64 {
+    if n == 0 {
+        return 0;
+    }
+    let bits = 128 - n.leading_zeros();
+    let shift = (bits + 1) / 2;
+    let mut x: u128 = if shift >= 64 { 18446744073709551615 } else { 1u128 << shift };
+    loop {
+        if x == 0 {
+            return 0;
+        }
+        let y = x.saturating_add(n / x) / 2;
+        if y >= x {
+            break;
+        }
+        x = y;
+    }
+    // x is now the largest s with s² ≤ n. (s + ½)² = s² + s + ¼: round up when n − s² > s.
+    let s = x;
+    let square = s.checked_mul(s).unwrap_or(u128::MAX);
+    let up = if n.saturating_sub(square) > s { s.saturating_add(1) } else { s };
+    if up > 18446744073709551615 { 18446744073709551615 } else { up as u64 }
+}
+
+/// The squared distance between two points, exactly, in nano-units squared.
+pub fn squared_length(p: Point, q: Point) -> u128 {
+    let dx = (p.x as i128 - q.x as i128).unsigned_abs();
+    let dy = (p.y as i128 - q.y as i128).unsigned_abs();
+    (dx * dx).saturating_add(dy * dy)
+}
+
+/// The distance between two points in nano-units, rounded to the nearest nano-unit.
+pub fn length(p: Point, q: Point) -> u64 {
+    root(squared_length(p, q))
+}
+
+/// A visibility graph with the length of each edge, computed once (nano-units).
+#[derive(Drop)]
+pub struct Weighted {
+    start: Vec<usize>,
+    to: Vec<u32>,
+    weight: Vec<u64>,
+}
+
+impl Weighted {
+    pub fn new(graph: &spacedepth::Graph, points: &[Point]) -> Option<Weighted> {
+        let n = graph.vertex_count();
+        if points.len() != n {
+            return None;
+        }
+        let mut start: Vec<usize> = Vec::new();
+        let mut to: Vec<u32> = Vec::new();
+        let mut weight: Vec<u64> = Vec::new();
+        let mut u = 0;
+        while u < n {
+            start.push(to.len());
+            for &w in graph.neighbours(u)? {
+                if w as usize >= points.len() || u >= points.len() {
+                    return None;
+                }
+                to.push(w);
+                weight.push(length(points[u], points[w as usize]));
+            }
+            u += 1;
+        }
+        start.push(to.len());
+        Some(Weighted { start, to, weight })
+    }
+}
+
+/// The metric step depth of Turner (2004, p. 13): the length of the shortest path from `source`
+/// through the visibility graph, where each edge costs the distance between its two points.
+/// u64::MAX for a vertex that `source` cannot reach. Each edge length is rounded to one nano-unit.
+pub fn metric_depths(graph: &Weighted, source: usize) -> Option<Vec<u64>> {
+    if graph.start.len() == 0 {
+        return None;
+    }
+    let n = graph.start.len() - 1;
+    if source >= n {
+        return None;
+    }
+    let mut dist: Vec<u64> = Vec::new();
+    while dist.len() < n {
+        dist.push(u64::MAX);
+    }
+    if source >= dist.len() {
+        return None;
+    }
+    dist[source] = 0;
+    // A max-heap of (u64::MAX − distance, vertex) pops the least distance first.
+    let mut heap: std::collections::BinaryHeap<(u64, usize)> = std::collections::BinaryHeap::new();
+    heap.push((u64::MAX, source));
+    while let Some((key, u)) = heap.pop() {
+        let du = u64::MAX - key;
+        if u >= dist.len() || u + 1 >= graph.start.len() || du > dist[u] {
+            continue;
+        }
+        let mut e = graph.start[u];
+        let end = graph.start[u + 1];
+        while e < end && e < graph.to.len() && e < graph.weight.len() {
+            let w = graph.to[e] as usize;
+            if w < dist.len() {
+                let nd = du.saturating_add(graph.weight[e]);
+                if nd < dist[w] {
+                    dist[w] = nd;
+                    heap.push((u64::MAX - nd, w));
+                }
+            }
+            e += 1;
+        }
+    }
+    Some(dist)
+}
+
+/// The metric measures of one vertex, as exact integers: lengths in nano-units, the second moment
+/// in nano-units squared.
+#[derive(Clone, Copy)]
+pub struct Metric {
+    /// The number of vertices that the vertex can reach, itself included.
+    pub node_count: u64,
+    /// The sum of the shortest metric path lengths to the reached vertices.
+    pub total_shortest_path: u128,
+    /// The sum of the straight-line distances to the reached vertices.
+    pub total_straight_line: u128,
+    /// The sum of the distances to the visible vertices (the neighbours).
+    pub first_moment: u128,
+    /// The sum of the squared distances to the visible vertices.
+    pub second_moment: u128,
+}
+
+/// The metric measures of vertex v (Turner 2004, pp. 10-11 and 18).
+pub fn metric_measures(graph: &spacedepth::Graph, weighted: &Weighted, points: &[Point], v: usize) -> Option<Metric> {
+    let dist = metric_depths(weighted, v)?;
+    if v >= points.len() {
+        return None;
+    }
+    let mut k: u64 = 0;
+    let mut shortest: u128 = 0;
+    let mut straight: u128 = 0;
+    let mut u = 0;
+    while u < dist.len() && u < points.len() {
+        if dist[u] != u64::MAX {
+            k = k.saturating_add(1);
+            shortest = shortest.saturating_add(dist[u] as u128);
+            straight = straight.saturating_add(length(points[v], points[u]) as u128);
+        }
+        u += 1;
+    }
+    let mut first: u128 = 0;
+    let mut second: u128 = 0;
+    for &w in graph.neighbours(v)? {
+        let w = w as usize;
+        if w >= points.len() {
+            return None;
+        }
+        first = first.saturating_add(length(points[v], points[w]) as u128);
+        second = second.saturating_add(squared_length(points[v], points[w]));
+    }
+    Some(Metric { node_count: k, total_shortest_path: shortest, total_straight_line: straight, first_moment: first, second_moment: second })
+}

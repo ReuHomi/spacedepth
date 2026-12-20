@@ -87,6 +87,9 @@ Exit criteria: for the test plans, the visibility graph of spacedepth and the gr
 
 ### M4 — v0.4: metric and angular visibility analysis, isovists (F6)
 
+Status: in part. Metric depth (exact Dijkstra), mean shortest-path and straight-line distances, and the point moments are
+done (SPEC.md 4.3). Open: path angles, angular VGA, isovist polygon measures, float contracts.
+
 1. Metric depth (shortest distance through the visibility graph) and angular depth.
 2. Isovist measures: area, perimeter, and the measures that the primary sources define.
 3. Float contracts: no NaN, and error bounds where Rattle's float library makes them possible.
