@@ -21,6 +21,12 @@ The core is written in Rattle, and its contracts are proved by the compiler, not
 - [Status](#status)
 - [한국어 메모](#한국어-메모)
 
+![Integration [HH] on the gallery plan, made by spacedepth from the DXF alone](docs/gallery_integration.svg)
+
+*Integration [HH] on `gallery.dxf` (depthmapX test data), grid 0.04: the visibility graph and every value were made by
+spacedepth from the DXF file alone. Bright cells are the most integrated, the main corridors; dark cells are the most
+segregated.*
+
 ## What it does
 
 **Input.** A visibility graph: one vertex for each cell of a grid laid over a plan, and one edge for each pair of cells that can
@@ -236,7 +242,7 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Benchmark driver (`bench/`), reads CSR, prints all measures | Works. Its I/O code is not proved. |
 | Step depth from a set of cells (M2, F4) | Proved: the depth of each cell is the length of a shortest walk from the nearest source. Agrees with depthmapX's STEPDEPTH on every cell of the gallery plan. CLI: `--sources A,B,...`. |
 | Neighbourhood size, clustering coefficient, control (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan (control within 1.2e-6, because depthmapX sums in single precision). Radius-limited TD and k are proved, and radius n is proved equal to the global measures. Controllability follows the definition of Turner's Depthmap 4 handbook, not depthmapX (see below). |
-| Graph from a DXF plan (M3, `plan/`) | Works: grid, flood fill and exact visibility give the same cells and edges as depthmapX on the three test plans. Proved memory-safe and free of overflow. From DXF to measures it is faster than depthmapX (3.5 s against 11.7 s on gallery), but its graph-making step alone is still about 6 times slower. Merge links (`--merge FILE`) work and agree with depthmapX. GeoJSON is not done. |
+| Graph from a DXF plan (M3, `plan/`) | Works: grid, flood fill and exact visibility give the same cells and edges as depthmapX on the three test plans. Proved memory-safe and free of overflow. From DXF to measures it is faster than depthmapX (3.5 s against 11.7 s on gallery), but its graph-making step alone is still about 6 times slower. Merge links (`--merge FILE`) work and agree with depthmapX. `--geojson FILE` writes the cells as polygons for QGIS. |
 | Command-line tool (`cli/`): edge list in, CSV out | Works; agrees with depthmapX on the three test plans. Its own code (parsing, building the CSR arrays, writing the file) is proved memory-safe, with no contracts. |
 | Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
 
@@ -291,7 +297,9 @@ From a plan, without depthmapX (M3):
 bazel-bin/cli/spacedepth_cli plan gallery.dxf 0.04 3.1 5.6 out.csv   # DXF, grid spacing, seed point
 ```
 
-The output then starts with the columns `x` and `y` of each cell centre. `--merge LINKS` reads merge links (lines of
+The output then starts with the columns `x` and `y` of each cell centre. `--geojson OUT` also writes each cell as a
+square polygon with its measures, for QGIS; `python3 tools/svg_map.py OUT.geojson PLAN.dxf integration_hh map.svg`
+draws a map like the one at the top. `--merge LINKS` reads merge links (lines of
 `x1 y1 x2 y2`, as depthmapX writes them): each linked pair counts as one place for the global measures (Turner 2004, p. 31).
 
 `edges.txt` holds the vertex count n, then one undirected edge `a b` per line (0 ≤ a, b < n).

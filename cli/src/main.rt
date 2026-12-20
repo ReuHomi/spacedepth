@@ -112,7 +112,7 @@ fn sources_argument(at: usize) -> Result<Option<Vec<usize>>, ()> {
 
 /// Writes the table of measures to `output`, through a temporary file.
 #[unconfined]
-fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::Point]>, sources: Option<Vec<usize>>, merged: Option<&(spacedepth::Graph, Vec<usize>)>, output: &str) -> u8 {
+fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::Point]>, sources: Option<Vec<usize>>, merged: Option<&(spacedepth::Graph, Vec<usize>)>, output: &str, geojson: Option<&str>, half: i64) -> u8 {
     // With merge links, global measures and step depth come from the merged graph, local ones from
     // the graph itself (Turner 2004, p. 31).
     let step = match &sources {
@@ -190,21 +190,72 @@ fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::P
         }
         text.push_str("\n");
     }
-    let temporary = format!("{}.tmp", output);
+    if let (Some(points), Some(path)) = (positions, geojson) {
+        let shape = geojson_text(&text, points, half);
+        if write_atomically(path, &shape) != DONE {
+            return FAILED;
+        }
+    }
+    write_atomically(output, &text)
+}
+
+/// Writes `text` to `path` through a temporary file, so that a failed write leaves an old file as it was.
+#[unconfined]
+fn write_atomically(path: &str, text: &str) -> u8 {
+    let temporary = format!("{}.tmp", path);
     if fs::write(&temporary, text.as_bytes()).is_err() {
         let _ = fs::remove_file(&temporary);
-        complain("cannot write the output file");
+        complain("cannot write an output file");
         return FAILED;
     }
-    if fs::rename(&temporary, output).is_err() {
+    if fs::rename(&temporary, path).is_err() {
         let _ = fs::remove_file(&temporary);
-        complain("cannot rename the output file into place");
+        complain("cannot rename an output file into place");
         return FAILED;
     }
     DONE
 }
 
-const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS]";
+/// The table as GeoJSON: one square polygon for each cell, of side 2 × `half` around its centre,
+/// with the columns of the table as properties (an empty cell is null).
+fn geojson_text(table: &str, points: &[spacedepth_plan::Point], half: i64) -> String {
+    let mut lines = table.lines();
+    let header: Vec<&str> = match lines.next() {
+        Some(h) => h.split(',').collect(),
+        None => Vec::new(),
+    };
+    let mut out = String::from("{\"type\":\"FeatureCollection\",\"features\":[\n");
+    let mut first = true;
+    for (row, p) in lines.zip(points.iter()) {
+        let (Some(x0), Some(x1), Some(y0), Some(y1)) = (p.x().checked_sub(half), p.x().checked_add(half), p.y().checked_sub(half), p.y().checked_add(half)) else {
+            continue;
+        };
+        if !first {
+            out.push_str(",\n");
+        }
+        first = false;
+        let (a, b, c, d) = (decimal(x0), decimal(x1), decimal(y0), decimal(y1));
+        out.push_str(&format!(
+            "{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"Polygon\",\"coordinates\":[[[{},{}],[{},{}],[{},{}],[{},{}],[{},{}]]]}},\"properties\":{{",
+            a, c, b, c, b, d, a, d, a, c
+        ));
+        for (k, (name, value)) in header.iter().zip(row.split(',')).enumerate() {
+            if k > 0 {
+                out.push_str(",");
+            }
+            if value.len() == 0 {
+                out.push_str(&format!("\"{}\":null", name));
+            } else {
+                out.push_str(&format!("\"{}\":{}", name, value));
+            }
+        }
+        out.push_str("}}");
+    }
+    out.push_str("\n]}\n");
+    out
+}
+
+const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON]";
 
 /// The edge-list mode.
 #[unconfined]
@@ -234,7 +285,7 @@ fn run_edges(input: &str, output: &str) -> u8 {
         complain(USAGE);
         return BAD_INPUT;
     };
-    write_table(&graph, None, sources, None, output)
+    write_table(&graph, None, sources, None, output, None, 0)
 }
 
 /// The plan mode (M3).
@@ -287,6 +338,7 @@ fn run_plan() -> u8 {
     // Options: --sources A,B,... and --merge FILE (lines of x1 y1 x2 y2, as depthmapX writes them).
     let mut sources: Option<Vec<usize>> = None;
     let mut links: Vec<(usize, usize)> = Vec::new();
+    let mut geojson: Option<String> = None;
     let mut at = 7;
     while let Some(flag) = env::args().nth(at) {
         if flag == "--sources" {
@@ -295,6 +347,12 @@ fn run_plan() -> u8 {
                 return BAD_INPUT;
             };
             sources = found;
+        } else if flag == "--geojson" {
+            let Some(file) = env::args().nth(at.saturating_add(1)) else {
+                complain(USAGE);
+                return BAD_INPUT;
+            };
+            geojson = Some(file);
         } else if flag == "--merge" {
             let Some(file) = env::args().nth(at.saturating_add(1)) else {
                 complain(USAGE);
@@ -360,7 +418,7 @@ fn run_plan() -> u8 {
     } else {
         None
     };
-    write_table(&graph, Some(&points), sources, merged.as_ref(), &output)
+    write_table(&graph, Some(&points), sources, merged.as_ref(), &output, geojson.as_deref(), spacing / 2)
 }
 
 #[unconfined]
