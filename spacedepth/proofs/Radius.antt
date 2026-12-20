@@ -14,8 +14,8 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.kernel.specs use unreached, all_below, total_depth, node_count, total_depth_within, node_count_within
-from Rattle.kernel.crate.proofs.Csr use and_parts
+from Rattle.spacedepth.specs use unreached, all_below, total_depth, node_count, total_depth_within, node_count_within
+from Rattle.spacedepth.crate.proofs.Csr use and_parts
 
 pub radius_n_total_depth : (xs : List ℕ) → all_below (unreached + 1) xs ≡ true
   → total_depth_within (unreached - 1) xs ≡ total_depth xs

@@ -3,10 +3,10 @@ load("@rattle//bazel:rules.bzl", "rattle_binary")
 # The command-line tool. Its numbers come from the proved kernel; its own code (parsing, building
 # the CSR arrays, writing the file) is proved memory-safe by Rattle but has no contracts.
 rattle_binary(
-    name = "spacedepth",
+    name = "spacedepth_cli",
     o3 = True,
     deps = [
-        "//kernel",
+        "//spacedepth",
         "@rattle//library/std",
     ],
 )

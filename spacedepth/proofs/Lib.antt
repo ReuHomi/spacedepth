@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.kernel.crate.needs use depths-loop-e-init-goal, depths-in_bounds-value-3-goal, depths-in_bounds-value-4-goal,
+from Rattle.spacedepth.crate.needs use depths-loop-e-init-goal, depths-in_bounds-value-3-goal, depths-in_bounds-value-4-goal,
     depths-loop-frontier-init-goal, depths-overflow_sub-left-then-deref-eq4294967295-goal, depths-loop-e-preserved-goal,
     depths-loop-u-preserved-goal, depths-loop-frontier-preserved-goal,
     cluster_links-loop-e-init-goal, cluster_links-in_bounds-value-goal, cluster_links-in_bounds-offsets-3-goal,
@@ -10,10 +10,10 @@ from Rattle.kernel.crate.needs use depths-loop-e-init-goal, depths-in_bounds-val
     cluster_links-loop-f-preserved-goal, cluster_links-in_bounds-value-3-goal,
     control-loop-e-init-goal, control-in_bounds-offsets-3-goal, control-in_bounds-offsets-4-goal
 from native.Nat use add-mul
-from Rattle.kernel.crate.proofs.Count use count_push, count_full, count_set, count_le, keep, back, fresh_at
-from Rattle.kernel.specs use unreached, unreached_count
+from Rattle.spacedepth.crate.proofs.Count use count_push, count_full, count_set, count_le, keep, back, fresh_at
+from Rattle.spacedepth.specs use unreached, unreached_count
 from native.List use set
-from Rattle.kernel.crate.proofs.Csr use chain_bound, below_bound, csr_parts
+from Rattle.spacedepth.crate.proofs.Csr use chain_bound, below_bound, csr_parts
 from std.List use append-nil, append_assoc
 from native.List use length-set
 from RattleGenerated.Prelude use length, inl, inr, Some, ◌+◌, ◌-◌, ◌≡◌, ◌≢◌, ◌<◌, ◌≤◌

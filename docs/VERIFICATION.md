@@ -3,7 +3,7 @@
 This file records what the Rattle kernel proves, what it does not prove, and what you must trust.
 It is the table that requirement N7 in [ROADMAP.md](ROADMAP.md) asks for.
 
-The proof is complete when `bazel build //kernel` exits with 0. A build that passes means that every
+The proof is complete when `bazel build //spacedepth` exits with 0. A build that passes means that every
 contract below is proved for every input that meets its `requires`.
 
 ## 1. Proved contracts
@@ -28,6 +28,9 @@ All functions are `#[total]`: each one returns, and no input that meets its `req
 | `cluster_links` (dividend of C_i) | `is_csr`, fewer than 2^32 offsets and targets, `mark` has n values | `mark` keeps its length | — |
 | `totals_within` (radius r) | fewer than 2^32 depths | TD_r = `specs.total_depth_within`, k_r = `specs.node_count_within` | — |
 | `control` | `is_csr`, fewer than 2^32 offsets, v is a vertex | never NaN | — |
+| `Graph` (type) | — | ghost fields: `is_csr offsets targets`, fewer than 2^32 offsets and targets; proved where each `Graph` is made | — |
+| `Graph::from_csr`, `Graph::from_edges` | — | `Some` only for a graph in CSR form; total, no panic | — |
+| `Graph::depths`, `measures`, `analyse` | — | total, no panic; the `requires` of the functions they call are proved from the ghost fields | — |
 
 `proofs/Radius.antt` proves that radius n (r = UNREACHED − 1) gives the global TD and k
 (`radius_n_total_depth`, `radius_n_node_count`). With r = UNREACHED − 2 the build fails.
@@ -43,7 +46,7 @@ equal to the Python reference on MD, L, RA and RRA, and within 2.3e-16 (relative
 (3) For each edge (u, w) from a reached u at depth a, w is reached at a depth of at most a + 1.
 (4) Each vertex at depth a + 1 has a parent: a vertex at depth a with an edge to it.
 
-`kernel/proofs/Distance.antt` then proves, from these clauses, that the depths are the distances:
+`spacedepth/proofs/Distance.antt` then proves, from these clauses, that the depths are the distances:
 `label_is_distance` says that the depth of a reached vertex is the length of a walk from the source
 and that no walk is shorter; `unreached_has_no_walk` says that a vertex with depth UNREACHED has no walk.
 So C2 is proved in one build. (`lemmas-standalone/` holds the first version of this lemma, for a
@@ -64,14 +67,14 @@ each loop ends (each has a measure), and the counter `left` is the number of unr
 The crate has no `axiom`, no `unproved` and no `proved = False`. Check with:
 
 ```
-grep -rn "axiom\|unproved\|proved = False" kernel/
+grep -rn "axiom\|unproved\|proved = False" spacedepth/
 ```
 
 ## 4. What you must trust
 
 A proof is only as good as the tools that check it. These parts are trusted, not proved:
 
-1. **The specs.** `kernel/specs/Lib.antt` says what each function must do. If a spec is wrong, the proof proves the wrong thing. Each spec cites its source paper in [SPEC.md](SPEC.md).
+1. **The specs.** `spacedepth/specs/Lib.antt` says what each function must do. If a spec is wrong, the proof proves the wrong thing. Each spec cites its source paper in [SPEC.md](SPEC.md).
 2. **The Rattle frontend.** The step from `.rt` source to MIR is trusted. The bootstrap says of the compiler: "no theorem covers it".
 3. **The AnTT checker** and the Rattle library's own axioms.
 4. **The build rules** (`@rattle//bazel`) that run the prover.

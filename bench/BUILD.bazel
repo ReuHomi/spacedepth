@@ -1,12 +1,12 @@
 load("@rattle//bazel:rules.bzl", "rattle_binary")
 
-# A benchmark driver: it reads a graph in CSR form, checks it with the proved kernel::is_csr,
-# and runs the proved kernel::depths from every vertex. Its own I/O code is not proved.
+# A benchmark driver: it reads a graph in CSR form, checks it with the proved spacedepth::is_csr,
+# and runs the proved spacedepth::depths from every vertex. Its own I/O code is not proved.
 rattle_binary(
     name = "bench",
     o3 = True,
     deps = [
-        "//kernel",
+        "//spacedepth",
         "@rattle//library/std",
     ],
 )

@@ -63,7 +63,7 @@ fn main() {
         targets.push(all[i] as u32);
         i += 1;
     }
-    assert!(kernel::is_csr(&offsets, &targets));
+    assert!(spacedepth::is_csr(&offsets, &targets));
     assert!(offsets.len() < 4294967296);
 
     let start = Instant::now();
@@ -71,8 +71,8 @@ fn main() {
     let mut source = 0;
     while source < n {
         assert!(source + 1 < offsets.len());
-        let depth = kernel::depths(&offsets, &targets, source);
-        rows.push(kernel::totals(&depth));
+        let depth = spacedepth::depths(&offsets, &targets, source);
+        rows.push(spacedepth::totals(&depth));
         source += 1;
     }
     let time = start.elapsed();
@@ -84,11 +84,11 @@ fn main() {
         assert!(v < rows.len());
         let (td, k) = rows[v];
         assert!(td < 9223372036854775808 && k <= 4294967296);
-        let md = kernel::mean_depth(td, k).and_then(|(a, b)| kernel::ratio(a, b));
-        let l = kernel::mean_shortest_path(td, k).and_then(|(a, b)| kernel::ratio(a, b));
-        let ra = kernel::relative_asymmetry(td, k).and_then(|(a, b)| kernel::ratio(a, b));
-        let rra = kernel::real_relative_asymmetry(td, k);
-        let ihh = kernel::integration_hh(td, k);
+        let md = spacedepth::mean_depth(td, k).and_then(|(a, b)| spacedepth::ratio(a, b));
+        let l = spacedepth::mean_shortest_path(td, k).and_then(|(a, b)| spacedepth::ratio(a, b));
+        let ra = spacedepth::relative_asymmetry(td, k).and_then(|(a, b)| spacedepth::ratio(a, b));
+        let rra = spacedepth::real_relative_asymmetry(td, k);
+        let ihh = spacedepth::integration_hh(td, k);
         println!("{},{},{},{},{},{},{},{}", v, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh));
         v += 1;
     }

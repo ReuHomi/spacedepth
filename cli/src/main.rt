@@ -94,104 +94,20 @@ fn main() -> u8 {
         complain("the graph has no vertex");
         return BAD_INPUT;
     }
-
-    // Count the neighbours of each vertex, at offsets[u + 1]. Each undirected edge counts twice.
-    let mut offsets: Vec<usize> = Vec::new();
-    while offsets.len() < n + 1 {
-        offsets.push(0);
-    }
-    let mut i = 1;
-    while i < all.len() {
-        assert!(i + 1 < all.len());
-        let a = all[i] as usize;
-        let b = all[i + 1] as usize;
-        if a >= n || b >= n {
-            complain("an edge names a vertex that is not below n");
-            return BAD_INPUT;
-        }
-        assert!(a + 1 < offsets.len() && b + 1 < offsets.len());
-        assert!(offsets[a + 1] < all.len());
-        offsets[a + 1] += 1;
-        assert!(offsets[b + 1] < all.len());
-        offsets[b + 1] += 1;
-        i += 2;
-    }
-    // Make the counts into offsets.
-    let mut u = 1;
-    while u < offsets.len() {
-        assert!(u >= 1);
-        assert!(offsets[u - 1] <= all.len() && offsets[u] <= all.len());
-        offsets[u] += offsets[u - 1];
-        u += 1;
-    }
-    // Put each neighbour at the next free slot of its vertex.
-    assert!(n < offsets.len());
-    let m = offsets[n];
-    let mut targets: Vec<u32> = Vec::new();
-    while targets.len() < m {
-        targets.push(0);
-    }
-    let mut next: Vec<usize> = Vec::new();
-    let mut v = 0;
-    while v < n {
-        assert!(v < offsets.len());
-        next.push(offsets[v]);
-        v += 1;
-    }
-    let mut j = 1;
-    while j < all.len() {
-        assert!(j + 1 < all.len());
-        let a = all[j] as usize;
-        let b = all[j + 1] as usize;
-        assert!(a < next.len() && b < next.len());
-        assert!(next[a] < targets.len());
-        targets[next[a]] = b as u32;
-        next[a] += 1;
-        assert!(next[b] < targets.len());
-        targets[next[b]] = a as u32;
-        next[b] += 1;
-        j += 2;
-    }
-    if !kernel::is_csr(&offsets, &targets) || offsets.len() >= 4294967296 {
-        complain("internal error: the graph is not in CSR form");
-        return FAILED;
-    }
+    let Some(graph) = spacedepth::Graph::from_edges(n, &all[1..]) else {
+        complain("an edge names a vertex that is not below n, or the graph is too large");
+        return BAD_INPUT;
+    };
 
     let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability\n");
-    let mut mark: Vec<bool> = Vec::new();
-    while mark.len() < n {
-        mark.push(false);
-    }
-    if targets.len() >= 4294967296 {
-        complain("the graph has too many edges");
-        return BAD_INPUT;
-    }
-    let mut source = 0;
-    while source < n {
-        assert!(source + 1 < offsets.len());
-        let depth = kernel::depths(&offsets, &targets, source);
-        let (td, k) = kernel::totals(&depth);
-        assert!(td < 9223372036854775808 && k <= 4294967296);
-        let md = kernel::mean_depth(td, k).and_then(|(a, b)| kernel::ratio(a, b));
-        let l = kernel::mean_shortest_path(td, k).and_then(|(a, b)| kernel::ratio(a, b));
-        let ra = kernel::relative_asymmetry(td, k).and_then(|(a, b)| kernel::ratio(a, b));
-        let rra = kernel::real_relative_asymmetry(td, k);
-        let ihh = kernel::integration_hh(td, k);
-        // Neighbourhood size and clustering coefficient (Turner et al. 2001, pp. 109-110).
-        assert!(source + 1 < offsets.len() && offsets[source] <= offsets[source + 1]);
-        let size = (offsets[source + 1] - offsets[source]) as u64;
-        assert!(mark.len() + 1 == offsets.len());
-        let links = kernel::cluster_links(&offsets, &targets, source, &mut mark);
-        assert!(size < 4294967296);
-        let clustering = if size >= 2 { kernel::ratio(links, size * (size - 1)) } else { None };
-        let control = kernel::control(&offsets, &targets, source);
-        // Controllability, as Turner (2004), p. 16, defines it: the number of nodes up to radius 2
-        // divided by the connectivity (the number of nodes at radius 1). Like the connectivity, the
-        // count leaves out the node itself (depth 0).
-        let (_, within2) = kernel::totals_within(&depth, 2);
-        let controllability = if size >= 1 && within2 >= 1 { kernel::ratio(within2 - 1, size) } else { None };
-        text.push_str(&format!("{},{},{},{},{},{},{},{},{},{},{},{}\n", source, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh), size, cell(clustering), cell(control), cell(controllability)));
-        source += 1;
+    let rows = graph.analyse();
+    for (v, m) in rows.iter().enumerate() {
+        text.push_str(&format!(
+            "{},{},{},{},{},{},{},{},{},{},{},{}\n",
+            v, m.node_count, m.total_depth, cell(m.mean_depth), cell(m.mean_shortest_path),
+            cell(m.relative_asymmetry), cell(m.real_relative_asymmetry), cell(m.integration_hh),
+            m.connectivity, cell(m.clustering_coefficient), cell(m.control), cell(m.controllability)
+        ));
     }
 
     let temporary = format!("{}.tmp", output);

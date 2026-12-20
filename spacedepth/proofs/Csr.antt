@@ -14,7 +14,7 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.kernel.specs use chain, all_below, is_csr
+from Rattle.spacedepth.specs use chain, all_below, is_csr
 
 pub and_parts : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
 and_parts a b h = grind_qf

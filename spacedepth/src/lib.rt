@@ -327,3 +327,181 @@ pub fn control(offsets: &[usize], targets: &[u32], v: usize) -> Option<f64>
     }
     Some(sum)
 }
+
+/// A graph in compressed sparse row (CSR) form. The neighbours of u are targets[offsets[u] .. offsets[u + 1]].
+/// Its shape is checked once, when it is made (contract C5): every method can rely on it.
+#[derive(Drop)]
+pub struct Graph {
+    offsets: Vec<usize>,
+    targets: Vec<u32>,
+    ghost csr: { specs.is_csr offsets targets ≡ true },
+    ghost small: { length offsets < 4294967296 },
+    ghost edges: { length targets < 4294967296 },
+}
+
+impl Graph {
+    /// Makes a graph from CSR arrays. None if they are not in CSR form, or if there are 2^32 or more
+    /// offsets or targets.
+    pub fn from_csr(offsets: Vec<usize>, targets: Vec<u32>) -> Option<Graph>
+        ensures { (g : types.Graph) → result ≡ Some g → specs.is_csr offsets targets ≡ true }
+    {
+        if offsets.len() >= 4294967296 || targets.len() >= 4294967296 {
+            return None;
+        }
+        if !is_csr(&offsets, &targets) {
+            return None;
+        }
+        Some(Graph { offsets, targets })
+    }
+
+    /// The number of vertices.
+    pub fn vertex_count(&self) -> usize {
+        self.offsets.len() - 1
+    }
+
+    /// The step depth of each vertex from `source` (contract C2). None if `source` is not a vertex.
+    pub fn depths(&self, source: usize) -> Option<Vec<u32>> {
+        if self.offsets.len() == 0 || source >= self.offsets.len() - 1 {
+            return None;
+        }
+        Some(depths(&self.offsets, &self.targets, source))
+    }
+}
+
+impl Graph {
+    /// Makes a graph with n vertices from undirected edges: `edges` holds a b for each edge.
+    /// Each undirected edge gives two directed edges, (a, b) and (b, a).
+    /// None if `edges` has an odd length, if an index is not below n, or if the graph is too large.
+    pub fn from_edges(n: usize, edges: &[u32]) -> Option<Graph> {
+        if n >= 4294967295 || edges.len() % 2 != 0 {
+            return None;
+        }
+        let pairs = edges.len() / 2;
+        // Count the neighbours of each vertex, at offsets[u + 1].
+        let mut offsets: Vec<usize> = Vec::new();
+        while offsets.len() < n + 1 {
+            offsets.push(0);
+        }
+        let mut i = 0;
+        while i < pairs {
+            let a = edges[2 * i] as usize;
+            let b = edges[2 * i + 1] as usize;
+            if a >= n || b >= n {
+                return None;
+            }
+            offsets[a + 1] = offsets[a + 1].checked_add(1)?;
+            offsets[b + 1] = offsets[b + 1].checked_add(1)?;
+            i += 1;
+        }
+        // Make the counts into offsets.
+        let mut u = 1;
+        while u < n + 1 {
+            offsets[u] = offsets[u].checked_add(offsets[u - 1])?;
+            u += 1;
+        }
+        // Put each neighbour at the next free slot of its vertex.
+        let m = offsets[n];
+        let mut targets: Vec<u32> = Vec::new();
+        while targets.len() < m {
+            targets.push(0);
+        }
+        let mut next: Vec<usize> = Vec::new();
+        while next.len() < n {
+            next.push(offsets[next.len()]);
+        }
+        let mut j = 0;
+        while j < pairs {
+            let a = edges[2 * j] as usize;
+            let b = edges[2 * j + 1] as usize;
+            if a >= n || b >= n {
+                return None;
+            }
+            let p = next[a];
+            if p >= targets.len() {
+                return None;
+            }
+            targets[p] = b as u32;
+            next[a] = p + 1;
+            let q = next[b];
+            if q >= targets.len() {
+                return None;
+            }
+            targets[q] = a as u32;
+            next[b] = q + 1;
+            j += 1;
+        }
+        Graph::from_csr(offsets, targets)
+    }
+}
+
+/// The measures of one vertex. A measure that is not defined is None (docs/SPEC.md, section 4).
+#[derive(Clone, Copy)]
+pub struct Measures {
+    pub node_count: u64,
+    pub total_depth: u64,
+    pub mean_depth: Option<f64>,
+    pub mean_shortest_path: Option<f64>,
+    pub relative_asymmetry: Option<f64>,
+    pub real_relative_asymmetry: Option<f64>,
+    pub integration_hh: Option<f64>,
+    pub connectivity: u64,
+    pub clustering_coefficient: Option<f64>,
+    pub control: Option<f64>,
+    pub controllability: Option<f64>,
+}
+
+impl Graph {
+    /// The number of neighbours of v (Turner et al. 2001, p. 109). None if v is not a vertex.
+    pub fn neighbourhood_size(&self, v: usize) -> Option<usize> {
+        if self.offsets.len() == 0 || v >= self.offsets.len() - 1 {
+            return None;
+        }
+        self.offsets[v + 1].checked_sub(self.offsets[v])
+    }
+
+    /// All the measures of vertex v. `mark` must hold one false value for each vertex; it is all
+    /// false again on return. None if v is not a vertex or `mark` has the wrong length.
+    pub fn measures(&self, v: usize, mark: &mut Vec<bool>) -> Option<Measures> {
+        if self.offsets.len() == 0 || v >= self.offsets.len() - 1 || mark.len() + 1 != self.offsets.len() {
+            return None;
+        }
+        let depth = depths(&self.offsets, &self.targets, v);
+        let (td, k) = totals(&depth);
+        let size = self.neighbourhood_size(v)? as u64;
+        let links = cluster_links(&self.offsets, &self.targets, v, mark);
+        let (_, within2) = totals_within(&depth, 2);
+        let exact = td < 9223372036854775808 && k <= 4294967296;
+        Some(Measures {
+            node_count: k,
+            total_depth: td,
+            mean_depth: match mean_depth(td, k) { Some((a, b)) => ratio(a, b), None => None },
+            mean_shortest_path: match mean_shortest_path(td, k) { Some((a, b)) => ratio(a, b), None => None },
+            relative_asymmetry: if exact { match relative_asymmetry(td, k) { Some((a, b)) => ratio(a, b), None => None } } else { None },
+            real_relative_asymmetry: if exact { real_relative_asymmetry(td, k) } else { None },
+            integration_hh: if exact { integration_hh(td, k) } else { None },
+            connectivity: size,
+            clustering_coefficient: if size >= 2 && size < 4294967296 { ratio(links, size * (size - 1)) } else { None },
+            control: control(&self.offsets, &self.targets, v),
+            // Turner (2004), p. 16: the nodes up to radius 2, without v itself, over the connectivity.
+            controllability: if size >= 1 && within2 >= 1 { ratio(within2 - 1, size) } else { None },
+        })
+    }
+
+    /// The measures of every vertex, in order.
+    pub fn analyse(&self) -> Vec<Measures> {
+        let n = self.vertex_count();
+        let mut mark: Vec<bool> = Vec::new();
+        while mark.len() < n {
+            mark.push(false);
+        }
+        let mut rows: Vec<Measures> = Vec::new();
+        let mut v = 0;
+        while v < n {
+            if let Some(row) = self.measures(v, &mut mark) {
+                rows.push(row);
+            }
+            v += 1;
+        }
+        rows
+    }
+}

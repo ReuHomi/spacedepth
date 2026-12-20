@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.kernel.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, cluster_links-given, totals_within-given, control-given
-from Rattle.kernel.specs use total_depth, node_count, total_depth_within, node_count_within, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow
+from Rattle.spacedepth.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, cluster_links-given, totals_within-given, control-given, impl-Graph-2-from_edges-given, impl-Graph-3-analyse-given
+from Rattle.spacedepth.specs use total_depth, node_count, total_depth_within, node_count_within, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow
 from native.List use get_elem?
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
@@ -120,4 +120,30 @@ abbrev pub control {𝓁} : control-given {𝓁, _}
 control = record {
   loop-e = λ now. now.hi ≤ length now.targets.now;
   loop-e-measure = λ now. now.hi - now.e;
+}
+
+-- Graph::from_edges: the lengths of offsets, targets and next, and the loop counters.
+abbrev pub impl-Graph-2-from_edges {𝓁} : impl-Graph-2-from_edges-given {𝓁, _}
+impl-Graph-2-from_edges = record {
+  loop-offsets = λ now. (now.n < 4294967295) × (2 * now.pairs ≤ length now.edges.now) × (length now.offsets ≤ now.n + 1);
+  loop-offsets-measure = λ now. now.n + 1 - length now.offsets;
+  loop-i = λ now. (now.n < 4294967295) × (2 * now.pairs ≤ length now.edges.now) × (length now.offsets ≡ now.n + 1) × (now.i ≤ now.pairs);
+  loop-i-measure = λ now. now.pairs - now.i;
+  loop-u = λ now. (now.n < 4294967295) × (2 * now.pairs ≤ length now.edges.now) × (length now.offsets ≡ now.n + 1) × (1 ≤ now.u) × (now.u ≤ now.n + 1);
+  loop-u-measure = λ now. now.n + 1 - now.u;
+  loop-targets = λ now. (now.n < 4294967295) × (2 * now.pairs ≤ length now.edges.now) × (length now.offsets ≡ now.n + 1) × (length now.targets ≤ now.m);
+  loop-targets-measure = λ now. now.m - length now.targets;
+  loop-next = λ now. (now.n < 4294967295) × (2 * now.pairs ≤ length now.edges.now) × (length now.offsets ≡ now.n + 1) × (length now.next ≤ now.n);
+  loop-next-measure = λ now. now.n - length now.next;
+  loop-j = λ now. (now.n < 4294967295) × (2 * now.pairs ≤ length now.edges.now) × (length now.offsets ≡ now.n + 1) × (length now.next ≡ now.n) × (now.j ≤ now.pairs);
+  loop-j-measure = λ now. now.pairs - now.j;
+}
+
+-- Graph::analyse: measures checks the length of mark itself, so the loops only count.
+abbrev pub impl-Graph-3-analyse {𝓁} : impl-Graph-3-analyse-given {𝓁, _}
+impl-Graph-3-analyse = record {
+  loop-mark = λ now. length now.mark ≤ now.n;
+  loop-mark-measure = λ now. now.n - length now.mark;
+  loop-v = λ now. now.v ≤ now.n;
+  loop-v-measure = λ now. now.n - now.v;
 }

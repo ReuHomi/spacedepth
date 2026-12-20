@@ -206,7 +206,7 @@ sizes and fill points).
 
 ## Agreement with depthmapX
 
-The Rattle program (`bazel-bin/cli/spacedepth`) on three plans from depthmapX 0.10.0's test data:
+The Rattle program (`bazel-bin/cli/spacedepth_cli`) on three plans from depthmapX 0.10.0's test data:
 
 | Plan | Cells | Node count | Mean depth | Integration [HH] |
 |---|---|---|---|---|
@@ -228,7 +228,8 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Specification ([docs/SPEC.md](docs/SPEC.md)) | Written. Formulas checked against the primary sources. |
 | Reference implementation in Python | Done. Agrees with depthmapX 0.10.0. |
 | Lemma: a breadth-first labelling is the shortest-path distance | Proved in AnTT. |
-| Rattle kernel (totals, exact MD, L, RA) | Proved: `bazel build //kernel` passes, and a wrong body makes it fail. |
+| Library core (totals, exact MD, L, RA) | Proved: `bazel build //spacedepth` passes, and a wrong body makes it fail. |
+| `Graph` type (C5) | Proved: a `Graph` can only be made in CSR form (`from_csr`, `from_edges`), and every method relies on that without checking again. |
 | CSR graph check (C5: `is_csr`) | Proved. |
 | Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and each depth is the shortest-path distance (C2). |
 | Float layer (D_k, RRA, Integration [HH]) | Proved to never give a NaN. Accuracy checked by tests. |
@@ -251,7 +252,8 @@ What is proved, what is not, and what you must trust: [docs/VERIFICATION.md](doc
 |---|---|
 | `docs/SPEC.md` | The specification, in ASD-STE100 Simplified Technical English |
 | `docs/ROADMAP.md` | Milestones: functional features, then non-functional requirements |
-| `kernel/` | The Rattle crate: `src/` code and contracts, `specs/` definitions, `proofs/` proofs |
+| `spacedepth/` | The library crate: `src/` code and contracts, `specs/` definitions, `proofs/` proofs |
+| `cli/` | The command-line tool, `spacedepth_cli`, built on the library |
 | `lemmas-standalone/` | AnTT lemmas that do not need the Rattle compiler |
 | `reference/` | The Python reference implementation |
 | `tools/` | Scripts that make depthmapX reference data and compare results |
@@ -275,7 +277,7 @@ spacedepth needs a checkout of Rattle and its compiler, which is built from sour
 
 ```sh
 bazel build //...                                          # build everything and check every proof
-bazel-bin/cli/spacedepth edges.txt out.csv                 # the measures of each vertex
+bazel-bin/cli/spacedepth_cli edges.txt out.csv                 # the measures of each vertex
 python3 tools/compare.py out.csv data.csv                  # compare with a depthmapX export
 python3 reference/spacedepth_ref.py edges.txt ref.csv      # the Python reference implementation
 ```
@@ -284,6 +286,25 @@ python3 reference/spacedepth_ref.py edges.txt ref.csv      # the Python referenc
 `tools/convert_depthmapx.py` makes it from a depthmapX point-map export.
 The exit status is 0 for success, 2 for bad input and 1 for other errors. A failed run writes no
 output file and leaves an old one as it was.
+
+## Using the library
+
+spacedepth is a Rattle library first; the command-line tool is a thin layer over it. In another Rattle crate:
+
+```rust
+// BUILD.bazel: deps = ["//spacedepth", "@rattle//library/std"]
+let graph = spacedepth::Graph::from_edges(4, &[0, 1, 1, 2, 2, 3])?; // a path of 4 vertices
+let rows = graph.analyse();                                       // one Measures for each vertex
+let end = rows[0];                                                // node_count 4, total_depth 6
+let depth = graph.depths(1)?;                                     // [1, 0, 1, 2]
+```
+
+| API | What it gives |
+|---|---|
+| `Graph::from_edges(n, edges)`, `Graph::from_csr(offsets, targets)` | A graph, or `None` for bad input. The shape is proved once, here. |
+| `Graph::depths(v)` | The step depth of each vertex from `v`: the shortest-path distance (proved), or `UNREACHED`. |
+| `Graph::measures(v, mark)`, `Graph::analyse()` | `Measures`: node count, TD, MD, L, RA, RRA, Integration [HH], connectivity, clustering coefficient, control, controllability. |
+| `totals`, `totals_within`, `mean_depth`, `relative_asymmetry`, `diamond`, … | The proved building blocks, for your own measures. |
 
 ## 한국어 메모
 
@@ -294,7 +315,7 @@ output file and leaves an old one as it was.
 - **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
   depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
 - **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
-  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. Rattle 컴파일러 빌드를 마쳤고, 커널(합계, 평균 깊이, RA), 너비 우선 탐색(최단 거리), 소수 계산 단계(NaN 없음)의 증명이 통과했습니다. 명령줄 도구 `bazel-bin/cli/spacedepth`도 동작하며, 세 시험 평면에서 depthmapX와 결과가 같습니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
+  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. Rattle 컴파일러 빌드를 마쳤고, 커널(합계, 평균 깊이, RA), 너비 우선 탐색(최단 거리), 소수 계산 단계(NaN 없음)의 증명이 통과했습니다. 명령줄 도구 `bazel-bin/cli/spacedepth_cli`도 동작하며, 세 시험 평면에서 depthmapX와 결과가 같습니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
 - **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
   증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
 - **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.
