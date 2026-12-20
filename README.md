@@ -6,8 +6,9 @@
 > This is a personal project. It is not affiliated with Anthropic or with the depthmapX project.
 > Rattle is a research preview that is not maintained and is not for production use, so spacedepth is an experiment too.
 
-spacedepth computes the global step-depth measures of visibility graph analysis (VGA) in space syntax:
-how deep or shallow each place in a building is, seen from all the other places.
+spacedepth does visibility graph analysis (VGA) in space syntax, from a DXF plan to a map of values:
+how deep or shallow each place in a building is, seen from all the other places, how much each place sees and
+controls, and how far away it is in metres and in turns.
 The core is written in Rattle, and its contracts are proved by the compiler, not only tested.
 
 - [What it does](#what-it-does)
@@ -29,11 +30,13 @@ segregated.*
 
 ## What it does
 
-**Input.** A visibility graph: one vertex for each cell of a grid laid over a plan, and one edge for each pair of cells that can
-see each other. The file gives the vertex count on its first line, then one edge `a b` on each line.
-`tools/make_oracle.sh` makes such a file from a DXF plan with depthmapX.
+**Input.** One of two:
 
-**Output.** One CSV row for each cell:
+- **A DXF plan** (`plan` mode): the walls, a grid spacing and a point in the open space. spacedepth lays the grid,
+  fills the open space from the point and joins each pair of cells that can see each other (section 4.2 of [SPEC.md](docs/SPEC.md)).
+- **A visibility graph** that you already have: the vertex count on the first line, then one edge `a b` on each line.
+
+**Output.** One CSV row for each cell (in plan mode, first the cell centre `x`, `y`):
 
 | Column | Meaning |
 |---|---|
@@ -44,6 +47,12 @@ see each other. The file gives the vertex count on its first line, then one edge
 | `ra` | Relative asymmetry |
 | `rra` | Real relative asymmetry |
 | `integration_hh` | Integration [HH], $1 / RRA$ |
+| `connectivity` | $k_i$: the cells that this cell sees (neighbourhood size) |
+| `clustering_coefficient` | $C_i$: how many of those cells also see each other |
+| `control`, `controllability` | Local measures of how much a cell dominates its neighbours |
+| `step_depth` | With `--sources`: the step depth from the nearest selected cell |
+| `metric_…`, `point_…_moment` | With `--metric`: shortest metric paths, straight-line distance, point moments |
+| `angular_…` | With `--angular` or `--angular-exact`: the least total turn to the other cells |
 
 A cell where a measure is not defined (for example, integration where $RA = 0$) gets an empty value, never a division by zero.
 
@@ -54,20 +63,17 @@ A cell where a measure is not defined (for example, integration where $RA = 0$) 
 - No division by zero, no integer overflow, no out-of-bounds access, no panic, and every function stops.
 - A malformed input file gives an error and no partial output (tested, not proved: the parsing code has no contract).
 
-**Also there, ahead of the roadmap (M2, in part).** Neighbourhood size, clustering coefficient, control, controllability,
-radius-limited TD and k, and step depth from a set of cells.
-
-**Not there yet.** Building the visibility graph from a plan (depthmapX does this step for now), merge links, Teklenburg's
-integration score, entropy, metric and angular analysis, axial and segment maps, agents, and a GUI.
+**Not there yet.** Teklenburg's integration score and entropy (their primary sources were not read), isovist polygon
+measures, axial maps (M5, in progress), segment maps, agents, and a GUI.
 
 ## How it is used
 
 A typical run, from a plan to a map of values:
 
 1. **Draw or export the plan** as a DXF file: walls and other things that block the view.
-2. **Make the visibility graph.** Lay a grid over the open space (for example, one cell every 0.5 m) and join each pair of cells that
-   can see each other. depthmapX does this step for now: `tools/make_oracle.sh` runs it and writes `edges.txt`.
-3. **Run spacedepth** on `edges.txt`. It writes one row of measures for each cell.
+2. **Choose a grid and a seed point.** For example, one cell every 0.5 m, and a point in the open space.
+3. **Run spacedepth** in plan mode. It makes the visibility graph from the DXF and writes one row of measures for each cell
+   (and, with `--geojson`, a map file for QGIS).
 4. **Colour the plan** by one measure, usually Integration [HH]: well-connected cells in warm colours, deep and secluded cells in cool ones.
 5. **Read the map against the design question.** Integration shows the places that are easy to reach and see from everywhere;
    mean depth shows how many changes of view a place needs from the rest.
@@ -131,6 +137,44 @@ The reciprocal is the convention of depthmapX, so that a larger value means a mo
 $$RA = \frac{2\,\bigl(TD - (k - 1)\bigr)}{(k - 1)(k - 2)}$$
 
 $D_k$ contains a logarithm, so $D_k$, $RRA$ and integration are computed in floating point. There the proof shows only that no value is NaN.
+
+**Local measures** — Turner et al. (2001), pp. 109–110; Turner (2004), p. 16
+
+Let $N_i$ be the cells that $v_i$ sees, without $v_i$ itself, and $k_i = |N_i|$ its connectivity.
+
+$$C_i = \frac{\lvert\lbrace (j, l) : v_j, v_l \in N_i,\ e_{jl} \in E \rbrace\rvert}{k_i (k_i - 1)} \qquad
+\text{control}_i = \sum_{v_j \in N_i} \frac{1}{k_j} \qquad
+\text{controllability}_i = \frac{\lvert\lbrace u : 1 \le d(v_i, u) \le 2 \rbrace\rvert}{k_i}$$
+
+In $C_i$ each line of sight between two neighbours counts twice, as $(j, l)$ and $(l, j)$, because the divisor counts
+ordered pairs. Controllability follows the handbook, not depthmapX (see the box under [Status](#status)).
+
+**Radius and step depth from a set**
+
+$$TD_r = \sum_{u : d(v, u) \le r} d(v, u) \qquad k_r = \lvert\lbrace u : d(v, u) \le r \rbrace\rvert \qquad d(S, u) = \min_{s \in S} d(s, u)$$
+
+$TD_r$ and $k_r$ give the radius-$r$ versions of all the measures above (Turner 2004, p. 15); radius $n$ is the global one.
+$d(S, u)$ is the step depth from the nearest cell of a selected set $S$ (Turner 2004, p. 12).
+
+**Metric measures** — Turner (2004), pp. 13–14 and 18
+
+Each line of sight costs its length $\lVert p_u - p_w \rVert$. With $\delta(v, u)$ the shortest such path through the visibility graph:
+
+$$\text{metric mean shortest path} = \frac{1}{k-1} \sum_{u \ne v} \delta(v, u) \qquad
+\text{metric mean straight line} = \frac{1}{k-1} \sum_{u \ne v} \lVert p_v - p_u \rVert$$
+
+$$\text{point first moment} = \sum_{u \in N_v} \lVert p_v - p_u \rVert \qquad \text{point second moment} = \sum_{u \in N_v} \lVert p_v - p_u \rVert^2$$
+
+**Angular measures** — Turner (2000), section 5; Turner (2004), p. 26
+
+A path is a chain of lines of sight. A turn from direction $a$ to direction $b$ costs $\theta(a, b) / 90^\circ$, where
+$\theta \in [0^\circ, 180^\circ]$ is the angle between them; the first line of sight is free. With $A(v, u)$ the least total turn
+from $v$ to $u$:
+
+$$T_v = \sum_{u \ne v} A(v, u) \qquad \text{angular mean depth} = \frac{T_v}{k - 1}$$
+
+`--angular-exact` computes $A(v, u)$ as defined. `--angular` follows the best arrival at each cell only; it gives the turn of a
+real path, so its value is never below the exact one (within 3 % on the test plans, with the same ranking).
 
 [docs/SPEC.md](docs/SPEC.md) states each measure with its conditions ($k \ge 2$ for $MD$, $k \ge 3$ for $RA$, and so on).
 
@@ -330,14 +374,15 @@ let depth = graph.depths(1)?;                                     // [1, 0, 1, 2
 
 ## 한국어 메모
 
-- **무엇인가요?** 공간구문론(space syntax)의 가시성 그래프 분석(VGA)에서 쓰는 전역 깊이 지표를 계산하는 도구입니다.
-  평면을 격자로 나누고, 각 칸이 다른 모든 칸에서 시선 몇 단계 만에 닿는지 계산해 깊이·평균 깊이·통합도를 냅니다.
+- **무엇인가요?** 공간구문론(space syntax)의 가시성 그래프 분석(VGA) 도구입니다. DXF 평면을 격자로 나누고, 각 칸이
+  다른 모든 칸에서 시선 몇 단계 만에 닿는지 계산해 깊이·평균 깊이·통합도를 냅니다. 연결도, 군집 계수, 통제도 같은
+  국소 지표와 미터 거리, 회전각(각도) 분석도 지원합니다.
 - **왜 Rattle인가요?** 계산 핵심이 정의대로 값을 낸다는 것을 컴파일러가 증명하게 하려고 썼습니다.
   0으로 나누기, 오버플로, 범위 밖 접근이 없음도 증명 대상입니다. Rattle 자체가 흥미로운 연구용 언어라는 점도 이유입니다.
 - **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
   depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
 - **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
-  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. Rattle 컴파일러 빌드를 마쳤고, 커널(합계, 평균 깊이, RA), 너비 우선 탐색(최단 거리), 소수 계산 단계(NaN 없음)의 증명이 통과했습니다. 명령줄 도구 `bazel-bin/cli/spacedepth_cli`도 동작하며, 세 시험 평면에서 depthmapX와 결과가 같습니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
+  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. DXF에서 가시성 그래프를 직접 만들며, 세 시험 평면에서 depthmapX와 같은 셀·간선·지표를 냅니다. 너비 우선 탐색(최단 거리)과 소수 계산 단계(NaN 없음)는 증명되었습니다. 각도 분석은 정의 그대로인 정확 방식(`--angular-exact`)과 빠른 근사(`--angular`, 정확값보다 작지 않고 오차 3% 이내)를 함께 제공합니다. 축선 분석(M5)은 진행 중입니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
 - **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
   증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
 - **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.
@@ -355,6 +400,10 @@ let depth = graph.depths(1)?;                                     // [1, 0, 1, 2
 - Turner, A. (2004). *Depthmap 4 — A Researcher's Handbook*. Bartlett School of Graduate Studies, UCL, London.
   [UCL Discovery](https://discovery.ucl.ac.uk/id/eprint/2651/) (draft without appendices). Source for control,
   controllability and radius.
+- Turner, A. (2000). Angular analysis: a method for the quantification of space. CASA Working Paper 23, Centre for
+  Advanced Spatial Analysis, UCL, London. Source for the angular measures.
+- Turner, A., Penn, A. and Hillier, B. (2005). An algorithmic definition of the axial map. *Environment and Planning B:
+  Planning and Design*, 32(3), 425–444. [doi:10.1068/b31097](https://doi.org/10.1068/b31097). Source for the axial map (M5).
 - Krüger, M. J. T. (1989). On node and axial grid maps, distance measures and related topics. Paper for the European Conference
   on the Representation and Management of Urban Change, Cambridge. (Cited through Teklenburg et al.)
 
