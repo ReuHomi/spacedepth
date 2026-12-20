@@ -4,8 +4,9 @@ This document uses ASD-STE100 Simplified Technical English where possible.
 
 ## 1. Goal
 
-spacedepth must give the analyses that space syntax software usually gives (section 2), with proved contracts.
-After that, spacedepth must also meet the non-functional requirements in section 4.
+spacedepth is a space syntax library and command-line tool, written in Rattle. It must be complete in itself:
+it must give the analyses that space syntax software usually gives (section 2), with proved contracts, and it must not
+depend on another implementation. After that, spacedepth must also meet the non-functional requirements in section 4.
 
 The order of the milestones follows three rules:
 
@@ -120,21 +121,13 @@ All of F1–F10. The README lists each feature, its primary source, and the prov
 | N7 | Verification coverage | A table of proved contracts, the list of axioms, and a check that a broken body makes the build fail | M1, then each milestone |
 | N8 | Regression tests | Each feature has a depthmapX comparison test and a reference test; CI runs the Python tests | M1 |
 | N9 | Interoperability | CSV and GeoJSON output; DXF input | M3 |
-| N10 | Portability | Linux (x86-64) and Windows through WSL2; native Windows and macOS through a Rust port (section 5) | M8, then P1 |
+| N10 | Portability | Linux (x86-64), and Windows through WSL2. These are the platforms of Rattle | M1 |
 | N11 | Documentation | README with the formulas, the sources, a worked example and a Korean note; SPEC.md for each version | each milestone |
 | N12 | Release | Each version tag has a release with the binary and its SHA-256; the project becomes public only when the owner decides | M1 |
 
 ## 5. After v1.0
 
-### P1 — Rust port
-
-Start only after M8. The Rattle version stays the verified reference.
-
-1. Port the Rattle code to Rust. Remove the contracts and proofs.
-2. Differential tests: the Rust and the Rattle programs must give the same output on all test inputs.
-3. Native binaries for Windows, macOS and Linux.
-
-### P2 — Public release
+### P1 — Public release
 
 Only when the owner decides. Check the README, the license, the sources and the status table first.
 
