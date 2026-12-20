@@ -63,6 +63,7 @@ each loop ends (each has a measure), and the counter `left` is the number of unr
 | Claim | Where it will be | State |
 |---|---|---|
 | How close the floats are to the exact values | float layer | Not proved; checked by tests against the Python reference and depthmapX. |
+| The plan crate (`plan/`): DXF reading, the visibility graph, metric and angular analysis, the axial map, the fewest-line map, choice | `plan/` | Proved memory-safe and free of overflow, with exact integer geometry where the text says so; no contracts on the results. Checked against depthmapX and independent Python code (SPEC.md, notes 7–15). |
 | The command-line tool's own code (parsing, building CSR, writing the file) | `cli/` | Proved memory-safe and free of overflow by Rattle, with no contracts. The CSR arrays it builds are checked at run time by the proved `is_csr`. |
 
 ## 3. Axioms

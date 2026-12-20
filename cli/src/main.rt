@@ -650,7 +650,12 @@ fn run_axial(drawn: bool) -> u8 {
         complain("the axial graph is too large");
         return BAD_INPUT;
     };
-    let mut text = String::from("index,x1,y1,x2,y2,line_length,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability");
+    let Some(choices) = spacedepth_plan::axial::choice(&graph) else {
+        complain("the numbers of shortest paths are too large for choice");
+        return FAILED;
+    };
+    let pairs = pair_count(ends.len());
+    let mut text = String::from("index,x1,y1,x2,y2,line_length,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability,choice,choice_norm");
     text.push_str(&format!(",node_count_r{r},total_depth_r{r},mean_depth_r{r},ra_r{r},rra_r{r},integration_hh_r{r}\n", r = radius));
     let rows = graph.analyse();
     for (v, m) in rows.iter().enumerate() {
@@ -667,11 +672,12 @@ fn run_axial(drawn: bool) -> u8 {
             return FAILED;
         };
         text.push_str(&format!(
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
             v, decimal(x1), decimal(y1), decimal(x2), decimal(y2), length,
             m.node_count, m.total_depth, cell(m.mean_depth), cell(m.mean_shortest_path),
             cell(m.relative_asymmetry), cell(m.real_relative_asymmetry), cell(m.integration_hh),
             m.connectivity, cell(m.clustering_coefficient), cell(m.control), cell(m.controllability),
+            cell(choices.get(v).copied()), cell(match choices.get(v) { Some(&c) => normalised(c, pairs), None => None }),
             w.node_count, w.total_depth, cell(w.mean_depth), cell(w.relative_asymmetry), cell(w.real_relative_asymmetry), cell(w.integration_hh)
         ));
     }
@@ -682,6 +688,28 @@ fn run_axial(drawn: bool) -> u8 {
         }
     }
     write_atomically(&output, &text)
+}
+
+/// (n − 1)(n − 2), the number of ordered pairs of lines other than one line, as a float; None if
+/// it is zero or too large to be exact.
+fn pair_count(n: usize) -> Option<f64> {
+    if n < 3 || n >= 67108864 {
+        return None;
+    }
+    let p = (n - 1).checked_mul(n - 2)? as u64;
+    if p >= 9007199254740992 {
+        return None;
+    }
+    Some(p as f64)
+}
+
+/// Choice over the number of pairs (Turner 2007: "divide through by the total number of possible journeys").
+fn normalised(c: f64, pairs: Option<f64>) -> Option<f64> {
+    let p = pairs?;
+    if !c.is_finite() || !p.is_finite() || !(p >= 1.0) {
+        return None;
+    }
+    Some(c / p)
 }
 
 /// The axial lines as GeoJSON LineString features, with the columns of the table as properties.

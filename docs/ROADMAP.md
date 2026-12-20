@@ -95,13 +95,16 @@ a proof that the approximate angular depth is never below the exact one.
 2. Isovist measures: area, perimeter, and the measures that the primary sources define.
 3. Float contracts: no NaN, and error bounds where Rattle's float library makes them possible.
 
-### M5 — v0.5: axial analysis (F7) (status: in progress)
+### M5 — v0.5: axial analysis (F7) (status: complete, with the limits in SPEC.md, notes 11–15)
 
 1. All-lines map from the plan. **Done** (SPEC.md, section 4.5): agrees with depthmapX on three plans.
 2. Fewest-lines map (reduction). **Done, in part**: subset elimination with the surveillance condition, read literally
    (SPEC.md, note 14). The topological-ring condition is not defined fully in the paper and is not applied.
 3. Axial integration (the measures of M1 on the axial graph) and local integration (radius 3). **Done**, also for hand-drawn
-   axial maps (`axial-drawn`). Choice (betweenness): needs a primary source.
+   axial maps (`axial-drawn`). Choice (betweenness), from Turner (2007): **Done** (SPEC.md, note 15).
+
+**The project stops at v0.5 (owner's decision, 2026-12-20).** spacedepth is complete as a library for visibility graph
+analysis and axial analysis. M6–M8 below stay as a record of possible future work; they are not planned.
 
 ### M6 — v0.6: segment analysis (F8)
 

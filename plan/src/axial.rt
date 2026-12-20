@@ -967,3 +967,97 @@ pub fn fewest_lines(map: &AllLines) -> Option<Vec<usize>> {
     }
     Some(kept)
 }
+
+/// Choice, or betweenness (Freeman 1977, as Turner 2007, section 3.3, states it): for each line x,
+/// the number of shortest journeys between two other lines that pass through x, over all ordered
+/// pairs (origin, destination) of lines that reach each other: Turner's double sum
+/// Σ_i Σ_j σ(i, x, j), i ≠ x ≠ j. Where a pair has several shortest paths, each path takes an
+/// equal share of the journey: this is Freeman's split, and the expected value of Turner's rule
+/// "choose one or other of the paths at random". Returns the choice of each vertex, or None if a
+/// number of paths is too large to hold.
+pub fn choice(graph: &spacedepth::Graph) -> Option<Vec<f64>> {
+    let n = graph.vertex_count();
+    let mut total: Vec<f64> = vec![0.0; n];
+    let mut source = 0;
+    while source < n {
+        // Breadth-first search from the source, counting shortest paths.
+        let mut depth: Vec<u32> = vec![u32::MAX; n];
+        let mut paths: Vec<f64> = vec![0.0; n];
+        let mut share: Vec<f64> = vec![0.0; n];
+        *depth.get_mut(source)? = 0;
+        *paths.get_mut(source)? = 1.0;
+        let mut order: Vec<usize> = Vec::new();
+        order.push(source);
+        let mut head = 0;
+        while head < order.len() {
+            let v = order[head];
+            head += 1;
+            let dv = *depth.get(v)?;
+            if dv >= u32::MAX - 1 {
+                return None;
+            }
+            let next = dv + 1;
+            let pv = *paths.get(v)?;
+            if !pv.is_finite() {
+                return None;
+            }
+            for &w in graph.neighbours(v)? {
+                let w = w as usize;
+                let dw = depth.get_mut(w)?;
+                if *dw == u32::MAX {
+                    *dw = next;
+                    order.push(w);
+                }
+                if *dw == next {
+                    let pw = paths.get_mut(w)?;
+                    if !pw.is_finite() {
+                        return None;
+                    }
+                    *pw = *pw + pv;
+                }
+            }
+        }
+        // Back from the farthest: the share of the journeys from the source that pass through v.
+        let mut k = order.len();
+        while k > 0 {
+            k -= 1;
+            let v = *order.get(k)?;
+            let dv = *depth.get(v)?;
+            let pv = *paths.get(v)?;
+            if !pv.is_finite() || dv >= u32::MAX - 1 {
+                return None;
+            }
+            let mut sum: f64 = 0.0;
+            for &w in graph.neighbours(v)? {
+                let w = w as usize;
+                if *depth.get(w)? == dv + 1 {
+                    let pw = *paths.get(w)?;
+                    let sw = *share.get(w)?;
+                    if !(pw >= 1.0) || !pw.is_finite() || !sw.is_finite() {
+                        return None;
+                    }
+                    let ratio = pv / pw;
+                    let more = 1.0 + sw;
+                    if !ratio.is_finite() || !more.is_finite() {
+                        return None;
+                    }
+                    let part = ratio * more;
+                    if !part.is_finite() || !sum.is_finite() {
+                        return None;
+                    }
+                    sum = sum + part;
+                }
+            }
+            *share.get_mut(v)? = sum;
+            if v != source {
+                let t = total.get_mut(v)?;
+                if !t.is_finite() || !sum.is_finite() {
+                    return None;
+                }
+                *t = *t + sum;
+            }
+        }
+        source += 1;
+    }
+    Some(total)
+}

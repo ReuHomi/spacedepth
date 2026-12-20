@@ -274,7 +274,25 @@ Note 14. This is a literal reading, and it has these limits:
 - **Lines, not only the graph.** When two lines have the same set and the same length, which one is kept is arbitrary, as
   the paper says. spacedepth keeps the one that comes later in its own order.
 
-Not yet: choice (no primary source read).
+**Choice** (columns `choice`, `choice_norm`). Turner (2007, section 3.3): "Betweenness, or choice as it is called in the space
+syntax community, is calculated by generating shortest paths between all segments within the system ... and divide through
+by the total number of possible journeys (Freeman, 1977)", with `B(x) = Σ_i Σ_j σ(i, x, j) / ((n − 1)(n − 2))`, i ≠ x ≠ j,
+"where σ(i, x, j) = 1 if the shortest path from i to j passes through x and 0 otherwise". On the axial graph a shortest path
+is one with the fewest steps. spacedepth gives `choice` = the double sum (ordered pairs of lines that reach each other) and
+`choice_norm` = `choice / ((n − 1)(n − 2))`, with n the number of lines.
+
+Note 15. The formula assumes one shortest path for each pair. For two or more, Turner (2007, footnote 4) suggests to "choose
+one or other of the paths at random, rather than split the flow between them" as an approximation. spacedepth splits the
+flow: each of the m shortest paths of a pair adds 1/m to the lines on it. This is Freeman's rule, and the expected value of a
+uniform random choice; it gives one answer for each graph. A test against exact fractions in Python (σ(i, x)·σ(x, j)/σ(i, j)
+for each x on a shortest path) agrees within 10⁻¹⁵ on rooms (97 lines) and on the gallery fewest-line map (41 lines).
+depthmapX's "Choice" takes one path for each pair (its values are whole numbers). The totals agree (on rooms 4732 for both,
+which is the sum of d(i, j) − 1 over the pairs), but where a graph has many equal paths the values per line do not: the
+median difference is 31 % on the gallery all-line map and 11 % on the hand-drawn Barnsbury map, with Spearman rank
+correlations 0.96 and 0.99. Freeman (1977) was not read; it is cited through Turner (2007).
+
+Not in spacedepth: radius-limited choice (no source defines which pairs it counts), and the length-weighted choice of
+Turner (2007), which is a measure of segment maps (M6).
 
 ## 5. Contracts to prove
 

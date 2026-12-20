@@ -64,7 +64,7 @@ A cell where a measure is not defined (for example, integration where $RA = 0$) 
 - A malformed input file gives an error and no partial output (tested, not proved: the parsing code has no contract).
 
 **Not there yet.** Teklenburg's integration score and entropy (their primary sources were not read), isovist polygon
-measures, axial choice (M5, needs a primary source), segment maps, agents, and a GUI.
+measures, segment maps, agents, and a GUI. The project stops at v0.5: visibility graph analysis and axial analysis.
 
 ## How it is used
 
@@ -176,6 +176,16 @@ $$T_v = \sum_{u \ne v} A(v, u) \qquad \text{angular mean depth} = \frac{T_v}{k -
 `--angular-exact` computes $A(v, u)$ as defined. `--angular` follows the best arrival at each cell only; it gives the turn of a
 real path, so its value is never below the exact one (within 3 % on the test plans, with the same ranking).
 
+**Axial maps** — Turner, Penn and Hillier (2005); Turner (2007), section 3.3
+
+An axial line joins two corners of the plan that see each other, and goes on past a corner that it can pass. The axial
+graph has one vertex for each line and an edge where two lines meet; all the measures above then apply to the lines.
+*Choice* counts how often a line lies on the shortest journeys between two other lines:
+
+$$\text{choice}(x) = \sum_{i}\sum_{j} \sigma(i, x, j) \qquad \text{choice}_{norm}(x) = \frac{\text{choice}(x)}{(n-1)(n-2)} \qquad i \ne x \ne j$$
+
+where $\sigma(i, x, j)$ is the share of the shortest paths from $i$ to $j$ that pass through $x$ (1 if there is only one path).
+
 [docs/SPEC.md](docs/SPEC.md) states each measure with its conditions ($k \ge 2$ for $MD$, $k \ge 3$ for $RA$, and so on).
 
 ## What the papers say
@@ -271,7 +281,7 @@ Speed and memory: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## Status
 
-Work in progress. v0.1 is not released. The milestones and the order of work are in [docs/ROADMAP.md](docs/ROADMAP.md).
+Complete at v0.5: visibility graph analysis (M1–M4) and axial analysis (M5). No version is released yet. The project stops here; segment maps and agents (M6–M7) are not planned. The milestones are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Part | State |
 |---|---|
@@ -287,9 +297,9 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Step depth from a set of cells (M2, F4) | Proved: the depth of each cell is the length of a shortest walk from the nearest source. Agrees with depthmapX's STEPDEPTH on every cell of the gallery plan. CLI: `--sources A,B,...`. |
 | Neighbourhood size, clustering coefficient, control (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan (control within 1.2e-6, because depthmapX sums in single precision). Radius-limited TD and k are proved, and radius n is proved equal to the global measures. Controllability follows the definition of Turner's Depthmap 4 handbook, not depthmapX (see below). |
 | Graph from a DXF plan (M3, `plan/`) | Works: grid, flood fill and exact visibility give the same cells and edges as depthmapX on the three test plans. Proved memory-safe and free of overflow. From DXF to measures it is faster than depthmapX (3.5 s against 11.7 s on gallery), but its graph-making step alone is still about 6 times slower. Merge links (`--merge FILE`) work and agree with depthmapX. `--geojson FILE` writes the cells as polygons for QGIS. |
-| Metric analysis (M4, in part, `--metric`) | Exact shortest metric paths (Dijkstra on integer nano-unit lengths), mean straight-line distance, point moments. The moments agree with depthmapX; depthmapX's shortest paths are up to 0.4 % longer than the true ones (SPEC.md, notes 8–9). Faster than depthmapX (18 s against 37 s on gallery, visual analysis included). |
+| Metric analysis (M4, `--metric`) | Exact shortest metric paths (Dijkstra on integer nano-unit lengths), mean straight-line distance, point moments. The moments agree with depthmapX; depthmapX's shortest paths are up to 0.4 % longer than the true ones (SPEC.md, notes 8–9). Faster than depthmapX (18 s against 37 s on gallery, visual analysis included). |
 | Angular analysis (M4, `--angular`, `--angular-exact`) | Two methods: the exact least total turn of Turner (2000), and a fast approximation that is never below it (within 3 % on turns, 1.75 % on gallery; same ranking). The approximation takes 29.5 s on gallery against depthmapX's 60 s. |
-| Axial analysis (M5, in part, `axial`, `axial-drawn`) | The all-line map of Penn et al. (1997), as Turner, Penn and Hillier (2005) state it, from a closed DXF plan, with exact integer geometry; or a hand-drawn axial map read from a DXF. Global and radius-3 measures on the axial graph. On gallery, rooms and turns the lines and all measures agree with depthmapX (1874 lines on gallery in 0.9 s). On the hand-drawn Barnsbury map, 2195 of 2204 connections agree; the other 9 are junctions where a line end misses or crosses another line by less than 10⁻⁹ units, below the precision of the input. `--fewest` reduces the all-line map to a fewest-line map by subset elimination with the surveillance condition, read literally from the paper (41 lines on gallery; depthmapX keeps 46, see SPEC.md, note 14). Not yet: choice. |
+| Axial analysis (M5, `axial`, `axial-drawn`) | The all-line map of Penn et al. (1997), as Turner, Penn and Hillier (2005) state it, from a closed DXF plan, with exact integer geometry; or a hand-drawn axial map read from a DXF. Global and radius-3 measures on the axial graph. On gallery, rooms and turns the lines and all measures agree with depthmapX (1874 lines on gallery in 0.9 s). On the hand-drawn Barnsbury map, 2195 of 2204 connections agree; the other 9 are junctions where a line end misses or crosses another line by less than 10⁻⁹ units, below the precision of the input. `--fewest` reduces the all-line map to a fewest-line map by subset elimination with the surveillance condition, read literally from the paper (41 lines on gallery; depthmapX keeps 46, see SPEC.md, note 14). Choice (betweenness) follows Turner (2007) and splits the flow between equal shortest paths; depthmapX takes one path per pair, so the values differ where paths tie (SPEC.md, note 15). |
 | Command-line tool (`cli/`): edge list in, CSV out | Works; agrees with depthmapX on the three test plans. Its own code (parsing, building the CSR arrays, writing the file) is proved memory-safe, with no contracts. |
 | Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
 
@@ -359,7 +369,7 @@ bazel-bin/cli/spacedepth_cli axial-drawn map.dxf lines.csv                      
 
 Each row is one axial line: its ends `x1,y1,x2,y2`, `line_length`, the measures of the table above on the axial graph,
 and the same measures within radius 3 (`--radius R` to change it): `node_count_r3`, `total_depth_r3`, `mean_depth_r3`,
-`ra_r3`, `rra_r3`, `integration_hh_r3`.
+`ra_r3`, `rra_r3`, `integration_hh_r3`; and `choice`, `choice_norm` (see [The measures](#the-measures)).
 
 `edges.txt` holds the vertex count n, then one undirected edge `a b` per line (0 ≤ a, b < n).
 `tools/convert_depthmapx.py` makes it from a depthmapX point-map export.
@@ -395,7 +405,7 @@ let depth = graph.depths(1)?;                                     // [1, 0, 1, 2
 - **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
   depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
 - **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
-  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. DXF에서 가시성 그래프를 직접 만들며, 세 시험 평면에서 depthmapX와 같은 셀·간선·지표를 냅니다. 너비 우선 탐색(최단 거리)과 소수 계산 단계(NaN 없음)는 증명되었습니다. 각도 분석은 정의 그대로인 정확 방식(`--angular-exact`)과 빠른 근사(`--angular`, 정확값보다 작지 않고 오차 3% 이내)를 함께 제공합니다. 닫힌 DXF 평면에서 전체 선(all-line) 축선 지도를 만들고(`axial`), 손으로 그린 축선 지도도 읽어(`axial-drawn`) 전역·반경 3 지표를 냅니다. `--fewest`는 논문 문장대로 부분집합 제거와 감시 조건을 적용해 최소 선(fewest-line) 지도를 만듭니다(위상 고리 조건은 정의가 불충분해 넣지 않았고, 그래서 depthmapX와 결과가 다릅니다). choice는 1차 출처를 확보한 뒤 구현합니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
+  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. DXF에서 가시성 그래프를 직접 만들며, 세 시험 평면에서 depthmapX와 같은 셀·간선·지표를 냅니다. 너비 우선 탐색(최단 거리)과 소수 계산 단계(NaN 없음)는 증명되었습니다. 각도 분석은 정의 그대로인 정확 방식(`--angular-exact`)과 빠른 근사(`--angular`, 정확값보다 작지 않고 오차 3% 이내)를 함께 제공합니다. 닫힌 DXF 평면에서 전체 선(all-line) 축선 지도를 만들고(`axial`), 손으로 그린 축선 지도도 읽어(`axial-drawn`) 전역·반경 3 지표를 냅니다. choice(최단 경로 매개 중심성)는 Turner(2007) 정의를 따르며, 동률인 최단 경로에는 흐름을 나눕니다. `--fewest`는 논문 문장대로 부분집합 제거와 감시 조건을 적용해 최소 선(fewest-line) 지도를 만듭니다(위상 고리 조건은 정의가 불충분해 넣지 않았고, 그래서 depthmapX와 결과가 다릅니다). 이 프로젝트는 v0.5(VGA와 축선 분석)에서 마무리합니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
 - **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
   증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
 - **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.
@@ -417,6 +427,9 @@ let depth = graph.depths(1)?;                                     // [1, 0, 1, 2
   Advanced Spatial Analysis, UCL, London. Source for the angular measures.
 - Turner, A., Penn, A. and Hillier, B. (2005). An algorithmic definition of the axial map. *Environment and Planning B:
   Planning and Design*, 32(3), 425–444. [doi:10.1068/b31097](https://doi.org/10.1068/b31097). Source for the axial map (M5).
+- Turner, A. (2007). From axial to road-centre lines: a new representation for space syntax and a new model of route choice
+  for transport network analysis. *Environment and Planning B: Planning and Design*, 34(3), 539–555.
+  [doi:10.1068/b32067](https://doi.org/10.1068/b32067). Open copy: [UCL Discovery](https://discovery.ucl.ac.uk/id/eprint/2092). Source for choice.
 - Krüger, M. J. T. (1989). On node and axial grid maps, distance measures and related topics. Paper for the European Conference
   on the Representation and Management of Urban Change, Cambridge. (Cited through Teklenburg et al.)
 
