@@ -346,7 +346,7 @@ fn geojson_text(table: &str, points: &[spacedepth_plan::Point], half: i64) -> St
     out
 }
 
-const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]";
+const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]\n       spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--radius R] [--geojson OUT_GEOJSON]";
 
 /// The edge-list mode.
 #[unconfined]
@@ -524,6 +524,142 @@ fn run_plan() -> u8 {
     write_table(&graph, Some(&points), sources, merged.as_ref(), &output, geojson.as_deref(), spacing / 2, metric, angular)
 }
 
+/// The axial mode (M5): the all-line map of the open space around the seed, and the measures of its lines.
+#[unconfined]
+fn run_axial() -> u8 {
+    let (Some(path), Some(sx), Some(sy), Some(output)) =
+        (env::args().nth(2), env::args().nth(3), env::args().nth(4), env::args().nth(5)) else {
+        complain(USAGE);
+        return BAD_INPUT;
+    };
+    let mut radius: u32 = 3;
+    let mut geojson: Option<String> = None;
+    let mut at = 6;
+    while let Some(flag) = env::args().nth(at) {
+        let Some(value) = env::args().nth(at.saturating_add(1)) else {
+            complain(USAGE);
+            return BAD_INPUT;
+        };
+        if flag == "--radius" {
+            let Some(found) = numbers(value.as_bytes()) else {
+                complain("the radius must be a whole number");
+                return BAD_INPUT;
+            };
+            if found.len() != 1 {
+                complain("the radius must be a whole number");
+                return BAD_INPUT;
+            }
+            radius = found[0];
+        } else if flag == "--geojson" {
+            geojson = Some(value);
+        } else {
+            complain(USAGE);
+            return BAD_INPUT;
+        }
+        at = at.saturating_add(2);
+    }
+    let Ok(bytes) = fs::read(&path) else {
+        complain("cannot read the plan file");
+        return FAILED;
+    };
+    let Some(drawing) = spacedepth_plan::read_dxf(&bytes) else {
+        complain("the plan is not a DXF file that spacedepth can read (LINE, LWPOLYLINE, POLYLINE)");
+        return BAD_INPUT;
+    };
+    if drawing.other_entities > 0 {
+        complain(&format!("note: {} entities that are not lines or polylines were not read", drawing.other_entities));
+    }
+    let (Some(x), Some(y)) = (spacedepth_plan::nano(sx.as_bytes()), spacedepth_plan::nano(sy.as_bytes())) else {
+        complain("SEED_X and SEED_Y must be decimal numbers");
+        return BAD_INPUT;
+    };
+    let Some(seed) = spacedepth_plan::Point::new(x, y) else {
+        complain("the seed point is out of range");
+        return BAD_INPUT;
+    };
+    let Some(map) = spacedepth_plan::axial::all_lines(&drawing.walls, seed) else {
+        complain("no all-line map: the seed must be in open space that a closed boundary encloses, with a corner in sight");
+        return BAD_INPUT;
+    };
+    let Some(graph) = spacedepth::Graph::from_edges(map.lines.len(), &map.edges) else {
+        complain("the axial graph is too large");
+        return BAD_INPUT;
+    };
+    let mut ends: Vec<((i64, i64), (i64, i64))> = Vec::new();
+    for &line in &map.lines {
+        let Some(e) = map.plan.ends(line) else {
+            complain("internal error: a line has no ends");
+            return FAILED;
+        };
+        ends.push(e);
+    }
+    let mut text = String::from("index,x1,y1,x2,y2,line_length,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability");
+    text.push_str(&format!(",node_count_r{r},total_depth_r{r},mean_depth_r{r},ra_r{r},rra_r{r},integration_hh_r{r}\n", r = radius));
+    let rows = graph.analyse();
+    for (v, m) in rows.iter().enumerate() {
+        let Some(&((x1, y1), (x2, y2))) = ends.get(v) else {
+            complain("internal error: a line has no ends");
+            return FAILED;
+        };
+        let length = match (spacedepth_plan::Point::new(x1, y1), spacedepth_plan::Point::new(x2, y2)) {
+            (Some(a), Some(b)) => scaled(spacedepth_plan::length(a, b) as u128, 9),
+            _ => String::new(),
+        };
+        let Some(w) = graph.measures_within(v, radius) else {
+            complain("internal error: a line is not a vertex");
+            return FAILED;
+        };
+        text.push_str(&format!(
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+            v, decimal(x1), decimal(y1), decimal(x2), decimal(y2), length,
+            m.node_count, m.total_depth, cell(m.mean_depth), cell(m.mean_shortest_path),
+            cell(m.relative_asymmetry), cell(m.real_relative_asymmetry), cell(m.integration_hh),
+            m.connectivity, cell(m.clustering_coefficient), cell(m.control), cell(m.controllability),
+            w.node_count, w.total_depth, cell(w.mean_depth), cell(w.relative_asymmetry), cell(w.real_relative_asymmetry), cell(w.integration_hh)
+        ));
+    }
+    if let Some(file) = geojson {
+        let status = write_atomically(&file, &lines_geojson(&text, &ends));
+        if status != DONE {
+            return status;
+        }
+    }
+    write_atomically(&output, &text)
+}
+
+/// The axial lines as GeoJSON LineString features, with the columns of the table as properties.
+fn lines_geojson(table: &str, ends: &[((i64, i64), (i64, i64))]) -> String {
+    let mut lines = table.lines();
+    let header: Vec<&str> = match lines.next() {
+        Some(h) => h.split(',').collect(),
+        None => Vec::new(),
+    };
+    let mut out = String::from("{\"type\":\"FeatureCollection\",\"features\":[\n");
+    for (k, row) in lines.enumerate() {
+        let Some(&((x1, y1), (x2, y2))) = ends.get(k) else { break };
+        if k > 0 {
+            out.push_str(",\n");
+        }
+        out.push_str(&format!(
+            "{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"LineString\",\"coordinates\":[[{},{}],[{},{}]]}},\"properties\":{{",
+            decimal(x1), decimal(y1), decimal(x2), decimal(y2)
+        ));
+        for (j, (name, value)) in header.iter().zip(row.split(',')).enumerate() {
+            if j > 0 {
+                out.push_str(",");
+            }
+            if value.len() == 0 {
+                out.push_str(&format!("\"{}\":null", name));
+            } else {
+                out.push_str(&format!("\"{}\":{}", name, value));
+            }
+        }
+        out.push_str("}}");
+    }
+    out.push_str("\n]}\n");
+    out
+}
+
 #[unconfined]
 fn main() -> u8 {
     let Some(first) = env::args().nth(1) else {
@@ -532,6 +668,9 @@ fn main() -> u8 {
     };
     if first == "plan" {
         return run_plan();
+    }
+    if first == "axial" {
+        return run_axial();
     }
     let Some(output) = env::args().nth(2) else {
         complain(USAGE);

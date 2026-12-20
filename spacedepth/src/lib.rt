@@ -518,6 +518,18 @@ pub struct Measures {
     pub controllability: Option<f64>,
 }
 
+/// The radius-limited measures of one vertex (Turner 2004, p. 15): node count, total depth, mean depth,
+/// RA, RRA and Integration [HH] over the vertices at depth r or less. A measure that is not defined is None.
+#[derive(Clone, Copy)]
+pub struct Within {
+    pub node_count: u64,
+    pub total_depth: u64,
+    pub mean_depth: Option<f64>,
+    pub relative_asymmetry: Option<f64>,
+    pub real_relative_asymmetry: Option<f64>,
+    pub integration_hh: Option<f64>,
+}
+
 impl Graph {
     /// The step depth of each vertex from the nearest of `sources` (F4). None if a source is not a vertex.
     pub fn depths_from(&self, sources: &[usize]) -> Option<Vec<u32>> {
@@ -576,6 +588,25 @@ impl Graph {
             control: control(&self.offsets, &self.targets, v),
             // Turner (2004), p. 16: the nodes up to radius 2, without v itself, over the connectivity.
             controllability: if size >= 1 && within2 >= 1 { ratio(within2 - 1, size) } else { None },
+        })
+    }
+
+    /// The measures of vertex v within radius r (local integration, for example, is radius 3).
+    /// None if v is not a vertex.
+    pub fn measures_within(&self, v: usize, r: u32) -> Option<Within> {
+        let depth = self.depths(v)?;
+        if depth.len() >= 4294967296 {
+            return None;
+        }
+        let (td, k) = totals_within(&depth, r);
+        let exact = td < 9223372036854775808 && k <= 4294967296;
+        Some(Within {
+            node_count: k,
+            total_depth: td,
+            mean_depth: match mean_depth(td, k) { Some((a, b)) => ratio(a, b), None => None },
+            relative_asymmetry: if exact { match relative_asymmetry(td, k) { Some((a, b)) => ratio(a, b), None => None } } else { None },
+            real_relative_asymmetry: if exact { real_relative_asymmetry(td, k) } else { None },
+            integration_hh: if exact { integration_hh(td, k) } else { None },
         })
     }
 

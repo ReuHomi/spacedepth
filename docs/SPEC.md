@@ -197,6 +197,47 @@ cell; its algorithm is not documented. Merge links with angular analysis are not
 Not yet: the mean shortest-path angle and depthmapX's "Penn distance" (the handbook gives no formula, and the angle
 depends on which of several shortest paths is taken), and isovist polygon measures.
 
+## 4.5 Axial analysis (M5, in part)
+
+`spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--radius R] [--geojson OUT]` makes the **all-line map** of the
+open space around the seed and analyses it. Turner, Penn and Hillier (2005, section 2.2) state the rule of Penn et al. (1997):
+an axial line joins two intervisible corners "in one of the following ways: (a) both intervisible vertices are convex; or
+(b) one is convex and one is reflex, and the line joining the vertices can be and is extended through open space past the
+reflex vertex; or (c) both are reflex, and the line joining the vertices can be and is extended through open space past
+both vertices". The handbook (Turner 2004, p. 23) adds that the user clicks "in open space", and that a preprocessing stage
+"tidies up any loose ends of lines".
+
+spacedepth applies the rule with exact integer geometry:
+
+1. **Walls.** Each wall is split at each wall end that lies inside it. Overlapping pieces are kept once. A piece with an end
+   that no other piece touches (a loose end) is taken away, again and again until there is none.
+2. **Corners and wedges.** At each corner, the walls divide the plane into wedges. A wedge of less than 180° is a convex
+   corner of the open space; a line can pass a corner only if all its walls are on one side of the line.
+3. **Corners in the space.** From the seed, spacedepth finds the corners that it sees, then the corners that they see,
+   and so on. A line of sight goes through open space: no wall crosses it or runs along it, and a corner on it has all its
+   walls on one side.
+4. **Lines.** For each two intervisible corners: past a corner that the line can pass, the line goes on until a wall stops
+   it (it crosses the inside of a wall, or meets a corner that it cannot pass); at a convex corner it stops; at a reflex
+   corner that it cannot pass, the pair gives no line. A line that two pairs give is kept once.
+5. **Axial graph.** One vertex for each line, and an edge between two lines that meet (touching counts).
+
+The measures are those of section 4 on the axial graph, and the same measures within radius R (default 3): `node_count_rR`,
+`total_depth_rR`, `mean_depth_rR`, `ra_rR`, `rra_rR`, `integration_hh_rR` over the lines at depth R or less.
+
+Note 11. The papers do not say how to treat a corner in the middle of a straight wall, a wall that overlaps another, or
+two lines that only touch. The rules above (a 180° wedge is not convex; loose ends go; touching lines meet) are the ones that
+give depthmapX 0.10.0's all-line map exactly: on gallery (seed 3, 5) the same 1874 lines, on rooms (seed 7.5, 7.5) the
+same 97, on turns (seed 0.4, 0.25) the same 9; each line's ends agree within 10⁻⁵ and its connectivity is equal. Node
+count, total depth, mean depth, RA, RRA, Integration [HH] and control, global and at radius 3, agree within 10⁻⁷
+(depthmapX writes 8 digits). With a 180° wedge taken as convex, gallery gives 31 more lines than depthmapX; without
+the removal of loose ends, 6 more.
+
+Note 12. The handbook says that for an open plan "Depthmap puts a margin around the system — a horizontal margin of 25% of the
+original width and vertical margin of 25% of the original height is added". On a small open test plan, depthmapX 0.10.0 made
+lines that do not fit this rule. spacedepth does not guess: a line that no wall stops is an error, so the plan must be closed.
+
+Not yet: the fewest-line map (subset elimination, Turner et al. 2005, section 3), hand-drawn axial maps, and choice.
+
 ## 5. Contracts to prove
 
 | ID | Claim |

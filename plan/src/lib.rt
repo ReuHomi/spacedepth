@@ -9,6 +9,8 @@
 
 #![targets("x86_64-linux")]
 
+pub mod axial;
+
 ghost { from RattleIntegers.Integer use magnitude };
 
 /// The largest magnitude of a coordinate, 2^62 nano-units (about 4.6 × 10^9 drawing units).
