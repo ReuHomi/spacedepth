@@ -74,7 +74,8 @@ Exit criteria: each new measure has a primary source in SPEC.md, a proved exact 
 ### M3 — v0.3: input without depthmapX (F5, F10)
 
 Status: tasks 1–3 done (DXF, grid and fill, exact visibility; the graph equals depthmapX's on the three test plans).
-Open: merge links, GeoJSON, and the speed of the visibility step (about 100 times slower than depthmapX).
+Open: merge links, GeoJSON, and the speed of the visibility step (graph making is about 6 times slower than depthmapX's;
+the whole pipeline from DXF to measures is faster).
 
 1. Read a subset of DXF: LINE, LWPOLYLINE, POLYLINE. Reject other entities with a clear message.
 2. Lay a grid. Fill the open cells from seed points (flood fill).

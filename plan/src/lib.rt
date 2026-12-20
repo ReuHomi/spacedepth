@@ -74,6 +74,14 @@ fn within(a: Point, b: Point, c: Point) -> bool {
 
 /// Do the closed segments pq and ab meet?
 pub fn meets(p: Point, q: Point, a: Point, b: Point) -> bool {
+    // Closed segments whose bounding boxes do not overlap cannot meet: a cheap exact test first.
+    let (plx, phx) = if p.x <= q.x { (p.x, q.x) } else { (q.x, p.x) };
+    let (ply, phy) = if p.y <= q.y { (p.y, q.y) } else { (q.y, p.y) };
+    let (alx, ahx) = if a.x <= b.x { (a.x, b.x) } else { (b.x, a.x) };
+    let (aly, ahy) = if a.y <= b.y { (a.y, b.y) } else { (b.y, a.y) };
+    if phx < alx || ahx < plx || phy < aly || ahy < ply {
+        return false;
+    }
     let d1 = orient(a, b, p);
     let d2 = orient(a, b, q);
     let d3 = orient(p, q, a);
@@ -230,6 +238,24 @@ pub fn fill(walls: &[Wall], grid: &Grid, seed: Point) -> Option<Vec<usize>> {
     Some(cells)
 }
 
+/// Can p see q? Like `sees`, but it tests the wall at `hint` first, and on a block it sets `hint`
+/// to the wall that blocked. Nearby lines of sight are often blocked by the same wall, so this saves
+/// time; the answer is the same as that of `sees`.
+pub fn sees_from(walls: &[Wall], p: Point, q: Point, hint: &mut usize) -> bool {
+    if *hint < walls.len() && meets(p, q, walls[*hint].a, walls[*hint].b) {
+        return false;
+    }
+    let mut k = 0;
+    while k < walls.len() {
+        if meets(p, q, walls[k].a, walls[k].b) {
+            *hint = k;
+            return false;
+        }
+        k += 1;
+    }
+    true
+}
+
 /// The visibility graph of Turner et al. (2001): one vertex for each filled cell, in the order of
 /// `cells`, and an edge between two vertices whose centres see each other.
 pub fn visibility_graph(walls: &[Wall], grid: &Grid, cells: &[usize]) -> Option<spacedepth::Graph> {
@@ -241,6 +267,7 @@ pub fn visibility_graph(walls: &[Wall], grid: &Grid, cells: &[usize]) -> Option<
         centres.push(grid.centre(k)?);
     }
     let mut edges: Vec<u32> = Vec::new();
+    let mut hint: usize = 0;
     let mut u = 0;
     while u < centres.len() {
         let mut v = u + 1;
@@ -248,7 +275,7 @@ pub fn visibility_graph(walls: &[Wall], grid: &Grid, cells: &[usize]) -> Option<
             if u >= 4294967295 || v >= 4294967295 {
                 return None;
             }
-            if sees(walls, centres[u], centres[v]) {
+            if sees_from(walls, centres[u], centres[v], &mut hint) {
                 edges.push(u as u32);
                 edges.push(v as u32);
             }

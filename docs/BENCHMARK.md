@@ -74,11 +74,14 @@ See [VERIFICATION.md](VERIFICATION.md) for the exact list and for what must be t
 
 ## 5. Making the graph from a plan (M3)
 
-| Plan | Cells | spacedepth `plan` mode, whole run | depthmapX VISPREP (grid, fill, graph) |
-|---|---|---|---|
-| gallery, grid 0.04 | 4332 | 21.0 s (about 2 s of it is the analysis) | 0.2 s |
-| gallery, grid 0.03 | 7643 | 69.0 s | not measured |
+Whole pipeline from the DXF to the measures (graph making plus all-pairs analysis):
 
-spacedepth tests each pair of cells against each wall: 9.4 million pairs × 562 walls on gallery at grid 0.04. The result
-is exact and equal to depthmapX's, but the step is about 100 times slower. A spatial index of the walls (test only the
-walls near the line of sight) is the next step.
+| Plan | Cells | spacedepth `plan` mode | depthmapX VISPREP + VGA |
+|---|---|---|---|
+| gallery, grid 0.04 | 4332 | 3.5 s | 0.23 s + 11.5 s |
+| gallery, grid 0.03 | 7643 | 14.1 s | 0.59 s + 42.1 s |
+
+The graph-making step alone is still slower than depthmapX's (about 1.5 s against 0.23 s on grid 0.04). Two exact
+speed-ups took the first version from 21.0 s and 69.0 s to these times, with byte-for-byte the same output: a hint (test
+first the wall that blocked the last line of sight) and a bounding-box test before the orientation tests. A spatial index
+of the walls is the next step.
