@@ -46,11 +46,13 @@ A cell where a measure is not defined (for example, integration where $RA = 0$) 
 - Each depth is the shortest-path distance in the graph.
 - Total depth, node count, mean depth, $L$ and $RA$ are exact fractions, equal to their definitions.
 - No division by zero, no integer overflow, no out-of-bounds access, no panic, and every function stops.
-- A malformed input file gives an error and no partial output.
+- A malformed input file gives an error and no partial output (tested, not proved: the parsing code has no contract).
 
-**Not in v0.1.** Building the visibility graph from a plan (depthmapX does this step for now), merge links, local measures
-(neighbourhood size, clustering coefficient), Teklenburg's integration score, metric and angular analysis, axial and segment maps,
-agents, and a GUI.
+**Also there, ahead of the roadmap (M2, in part).** Neighbourhood size, clustering coefficient, control, controllability,
+and radius-limited TD and k.
+
+**Not there yet.** Building the visibility graph from a plan (depthmapX does this step for now), merge links, Teklenburg's
+integration score, entropy, metric and angular analysis, axial and segment maps, agents, and a GUI.
 
 ## How it is used
 
@@ -202,16 +204,18 @@ uses only its CSV exports. No depthmapX source code is read or copied.
 
 ## Agreement with depthmapX
 
-On `testdata/gallery.dxf` from depthmapX 0.10.0 (grid 0.04, no merge links, 4332 cells), the Python reference gives:
+The Rattle program (`bazel-bin/cli/spacedepth`) on three plans from depthmapX 0.10.0's test data:
 
-| Measure | Result |
-|---|---|
-| Node count | Equal for every cell |
-| Mean depth | Maximum relative difference 7 × 10⁻⁸ |
-| Integration [HH] | Maximum relative difference 7 × 10⁻⁸ |
+| Plan | Cells | Node count | Mean depth | Integration [HH] |
+|---|---|---|---|---|
+| `gallery.dxf`, grid 0.04, no merge links | 4332 | equal on every cell | max rel. diff. 6.9 × 10⁻⁸ | 6.5 × 10⁻⁸ |
+| `gallery.dxf`, grid 0.03 | 7643 | equal on every cell | 7.1 × 10⁻⁸ | 6.7 × 10⁻⁸ |
+| `rect1x1.graph`, grid 0.02 | 2401 | equal on every cell | 0 | 0 |
 
-depthmapX stores these values as 32-bit floats, which explains the small difference.
-The Rattle program will be compared in the same way, and its speed and memory will be measured against depthmapX.
+depthmapX writes these values with 8 significant digits, which explains the small differences.
+Connectivity and clustering coefficient also agree on both gallery grids; control agrees within 1.5 × 10⁻⁶,
+because depthmapX sums it in single precision. Controllability does not agree, on purpose (see [Status](#status)).
+Speed and memory: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## Status
 
@@ -303,6 +307,9 @@ output file and leaves an old one as it was.
   measures and some simulations. *Environment and Planning B: Planning and Design*, 20(3), 347–357.
   [doi:10.1068/b200347](https://doi.org/10.1068/b200347)
 - Hillier, B. and Hanson, J. (1984). *The Social Logic of Space*. Cambridge University Press. (Cited through Teklenburg et al.)
+- Turner, A. (2004). *Depthmap 4 — A Researcher's Handbook*. Bartlett School of Graduate Studies, UCL, London.
+  [UCL Discovery](https://discovery.ucl.ac.uk/id/eprint/2651/) (draft without appendices). Source for control,
+  controllability and radius.
 - Krüger, M. J. T. (1989). On node and axial grid maps, distance measures and related topics. Paper for the European Conference
   on the Representation and Management of Urban Change, Cambridge. (Cited through Teklenburg et al.)
 

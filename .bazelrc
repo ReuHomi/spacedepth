@@ -1,3 +1,5 @@
+# These options are taken from the .bazelrc of anthropics/rattle
+# (Copyright 2026 Anthropic PBC, Apache License 2.0), without its rules_rust line.
 
 build --incompatible_strict_action_env
 build --sandbox_default_allow_network=false
