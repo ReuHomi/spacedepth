@@ -346,7 +346,7 @@ fn geojson_text(table: &str, points: &[spacedepth_plan::Point], half: i64) -> St
     out
 }
 
-const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]\n       spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--radius R] [--geojson OUT_GEOJSON]\n       spacedepth_cli axial-drawn AXIAL_DXF OUT_CSV [--radius R] [--geojson OUT_GEOJSON]";
+const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]\n       spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--fewest] [--radius R] [--geojson OUT_GEOJSON]\n       spacedepth_cli axial-drawn AXIAL_DXF OUT_CSV [--radius R] [--geojson OUT_GEOJSON]";
 
 /// The edge-list mode.
 #[unconfined]
@@ -538,8 +538,14 @@ fn run_axial(drawn: bool) -> u8 {
     };
     let mut radius: u32 = 3;
     let mut geojson: Option<String> = None;
+    let mut fewest = false;
     let mut at = if drawn { 4 } else { 6 };
     while let Some(flag) = env::args().nth(at) {
+        if flag == "--fewest" && !drawn {
+            fewest = true;
+            at = at.saturating_add(1);
+            continue;
+        }
         let Some(value) = env::args().nth(at.saturating_add(1)) else {
             complain(USAGE);
             return BAD_INPUT;
@@ -598,14 +604,47 @@ fn run_axial(drawn: bool) -> u8 {
             complain("no all-line map: the seed must be in open space that a closed boundary encloses, with a corner in sight");
             return BAD_INPUT;
         };
-        for &line in &map.lines {
+        // The lines that are kept, and the number of each in the output (or u32::MAX).
+        let kept: Vec<usize> = if fewest {
+            match spacedepth_plan::axial::fewest_lines(&map) {
+                Some(k) => k,
+                None => {
+                    complain("internal error: the fewest-line reduction failed");
+                    return FAILED;
+                }
+            }
+        } else {
+            (0..map.lines.len()).collect()
+        };
+        let mut number: Vec<u32> = vec![u32::MAX; map.lines.len()];
+        for (k, &i) in kept.iter().enumerate() {
+            let (Some(&line), Some(slot)) = (map.lines.get(i), number.get_mut(i)) else {
+                complain("internal error: a kept line is not a line");
+                return FAILED;
+            };
+            if k >= 4294967295 {
+                complain("the axial map has too many lines");
+                return BAD_INPUT;
+            }
+            *slot = k as u32;
             let Some(e) = map.plan.ends(line) else {
                 complain("internal error: a line has no ends");
                 return FAILED;
             };
             ends.push(e);
         }
-        map.edges
+        let mut edges: Vec<u32> = Vec::new();
+        for pair in map.edges.chunks(2) {
+            if let [a, b] = pair {
+                if let (Some(&x), Some(&y)) = (number.get(*a as usize), number.get(*b as usize)) {
+                    if x != u32::MAX && y != u32::MAX {
+                        edges.push(x);
+                        edges.push(y);
+                    }
+                }
+            }
+        }
+        edges
     };
     let Some(graph) = spacedepth::Graph::from_edges(ends.len(), &edges) else {
         complain("the axial graph is too large");

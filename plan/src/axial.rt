@@ -222,6 +222,8 @@ pub struct AllLines {
     pub plan: Plan,
     pub lines: Vec<Line>,
     pub edges: Vec<u32>,
+    /// The corners of the open space around the seed (those that the search reached).
+    pub reached: Vec<usize>,
 }
 
 /// The position of a corner in a sorted list of (x, y), or None.
@@ -703,6 +705,21 @@ pub fn all_lines(drawn: &[Wall], seed: Point) -> Option<AllLines> {
             q += 1;
         }
     }
+    let mut reached: Vec<usize> = Vec::new();
+    let mut v = 0;
+    while v < n {
+        let (s, count) = plan.slots(v)?;
+        let mut k = 0;
+        while k < count {
+            let state = s.checked_add(k)?;
+            if state < seen.len() && seen[state] {
+                reached.push(v);
+                break;
+            }
+            k += 1;
+        }
+        v += 1;
+    }
     // The lines: past a corner where the line can go on, extend it; stop at a convex corner;
     // drop the pair at a reflex corner that the line cannot pass.
     let mut lines: Vec<Line> = Vec::new();
@@ -755,7 +772,7 @@ pub fn all_lines(drawn: &[Wall], seed: Point) -> Option<AllLines> {
         }
         i += 1;
     }
-    Some(AllLines { plan, lines, edges })
+    Some(AllLines { plan, lines, edges, reached })
 }
 
 /// A hand-drawn axial map (Turner 2004, p. 21): each line of the drawing is an axial line, and two
@@ -779,4 +796,174 @@ pub fn drawn_lines(drawn: &[Wall]) -> Option<Vec<u32>> {
         i += 1;
     }
     Some(edges)
+}
+
+/// Is corner r on the line (its closed segment)?
+fn passes(plan: &Plan, line: Line, r: usize) -> Option<bool> {
+    let p = plan.corner(line.first)?;
+    let q = plan.corner(line.second)?;
+    let point = plan.corner(r)?;
+    if orient(p, q, point) != 0 {
+        return Some(false);
+    }
+    let (base, c, a, b) = plan.span(line)?;
+    let t = plan.position(End::Corner(r), base, c)?;
+    Some(compare(a, t) <= 0 && compare(t, b) <= 0)
+}
+
+/// Is every line that meets x (and x itself) still in the map, either y or a line that meets y?
+/// `near` holds the sorted neighbours of each line in the all-line map.
+fn subset(near: &[Vec<usize>], alive: &[bool], x: usize, y: usize) -> Option<bool> {
+    let ny = near.get(y)?;
+    if ny.binary_search(&x).is_err() {
+        return Some(false);
+    }
+    for &z in near.get(x)? {
+        if z != y && *alive.get(z)? && ny.binary_search(&z).is_err() {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+
+/// The fewest-line map by subset elimination with the surveillance condition (Turner, Penn and
+/// Hillier 2005, sections 3.1 and 3.2.1). The connection set of a line is the line and the lines that
+/// meet it; a line whose set is a subset of, or equal to, the set of another line that is left is
+/// taken away, until none is. A corner p is surveilled by each line that meets a line through p (its
+/// generation set G(p)); a line is not taken away if a corner would then have no such line. Lines are
+/// taken in order of length, the shortest first, so that of two lines with the same set the shorter
+/// goes. The topological-ring condition (section 3.2.2) is not applied (docs/SPEC.md, note 14).
+/// Returns the numbers of the lines that are kept, in increasing order.
+pub fn fewest_lines(map: &AllLines) -> Option<Vec<usize>> {
+    let n = map.lines.len();
+    let mut near: Vec<Vec<usize>> = Vec::new();
+    while near.len() < n {
+        near.push(Vec::new());
+    }
+    let mut e = 0;
+    while e < map.edges.len() {
+        let a = map.edges[e] as usize;
+        let Some(&second) = map.edges.get(e.checked_add(1)?) else { break };
+        let b = second as usize;
+        if a < near.len() && b < near.len() {
+            near[a].push(b);
+            near[b].push(a);
+        }
+        e = e.saturating_add(2);
+    }
+    let mut k = 0;
+    while k < near.len() {
+        near[k].sort_unstable();
+        k += 1;
+    }
+    // For each corner, the lines that surveil it; for each line, the corners that it surveils.
+    let mut cover: Vec<usize> = Vec::new();
+    let mut watches: Vec<Vec<usize>> = Vec::new();
+    while watches.len() < n {
+        watches.push(Vec::new());
+    }
+    let mut mark: Vec<bool> = Vec::new();
+    while mark.len() < n {
+        mark.push(false);
+    }
+    for &r in &map.reached {
+        let mut through: Vec<usize> = Vec::new();
+        let mut i = 0;
+        while i < n {
+            if passes(&map.plan, map.lines[i], r)? {
+                through.push(i);
+            }
+            i += 1;
+        }
+        if through.is_empty() {
+            continue;
+        }
+        let number = cover.len();
+        let mut count: usize = 0;
+        let mut marked: Vec<usize> = Vec::new();
+        for &g in &through {
+            let mut list: Vec<usize> = Vec::new();
+            list.push(g);
+            for &z in near.get(g)? {
+                list.push(z);
+            }
+            for &z in &list {
+                if z < mark.len() && !mark[z] {
+                    mark[z] = true;
+                    marked.push(z);
+                    count = count.saturating_add(1);
+                    if z < watches.len() {
+                        watches[z].push(number);
+                    }
+                }
+            }
+        }
+        for &z in &marked {
+            if z < mark.len() {
+                mark[z] = false;
+            }
+        }
+        cover.push(count);
+    }
+    // Shortest first.
+    let mut order: Vec<(u128, usize)> = Vec::new();
+    let mut i = 0;
+    while i < n {
+        let ((x1, y1), (x2, y2)) = map.plan.ends(map.lines[i])?;
+        let a = Point::new(x1, y1)?;
+        let b = Point::new(x2, y2)?;
+        order.push((super::squared_length(a, b), i));
+        i += 1;
+    }
+    order.sort_unstable();
+    let mut alive: Vec<bool> = Vec::new();
+    while alive.len() < n {
+        alive.push(true);
+    }
+    let mut changed = true;
+    let mut rounds: usize = 0;
+    while changed && rounds <= n {
+        changed = false;
+        rounds += 1;
+        for &(_, x) in &order {
+            if x >= alive.len() || !alive[x] {
+                continue;
+            }
+            let mut needed = false;
+            for &c in watches.get(x)? {
+                if *cover.get(c)? <= 1 {
+                    needed = true;
+                    break;
+                }
+            }
+            if needed {
+                continue;
+            }
+            let mut gone = false;
+            for &y in near.get(x)? {
+                if y < alive.len() && alive[y] && subset(&near, &alive, x, y)? {
+                    gone = true;
+                    break;
+                }
+            }
+            if gone {
+                alive[x] = false;
+                for &c in watches.get(x)? {
+                    if c < cover.len() {
+                        cover[c] = cover[c].saturating_sub(1);
+                    }
+                }
+                changed = true;
+            }
+        }
+    }
+    let mut kept: Vec<usize> = Vec::new();
+    let mut i = 0;
+    while i < alive.len() {
+        if alive[i] {
+            kept.push(i);
+        }
+        i += 1;
+    }
+    Some(kept)
 }

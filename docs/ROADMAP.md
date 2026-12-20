@@ -98,7 +98,8 @@ a proof that the approximate angular depth is never below the exact one.
 ### M5 — v0.5: axial analysis (F7) (status: in progress)
 
 1. All-lines map from the plan. **Done** (SPEC.md, section 4.5): agrees with depthmapX on three plans.
-2. Fewest-lines map (reduction).
+2. Fewest-lines map (reduction). **Done, in part**: subset elimination with the surveillance condition, read literally
+   (SPEC.md, note 14). The topological-ring condition is not defined fully in the paper and is not applied.
 3. Axial integration (the measures of M1 on the axial graph) and local integration (radius 3). **Done**, also for hand-drawn
    axial maps (`axial-drawn`). Choice (betweenness): needs a primary source.
 

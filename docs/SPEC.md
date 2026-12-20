@@ -246,7 +246,35 @@ crosses another line by less than 10⁻⁹ units; the coordinates are near 5 × 
 10⁻¹⁰. depthmapX uses no tolerance either: on test lines it joins two lines only if they meet in its floating-point
 arithmetic. spacedepth does not add a tolerance.
 
-Not yet: the fewest-line map (subset elimination, Turner et al. 2005, section 3) and choice (no primary source read).
+**Fewest-line map** (`--fewest`). Turner, Penn and Hillier (2005) reduce the all-line map by **subset elimination**
+(section 3.1): "to each connection set, add the line itself ... Remove any lines whose connections form a subset of or equal
+to the connections for this line, and repeat until no more lines can be removed"; of two lines with equal sets, "we choose to
+remove the shorter line". Section 3.2 then forbids the removal of a line "if it is vital either to surveil the whole space or
+to complete a topological ring". spacedepth applies:
+
+1. **Subset elimination.** The connection set C_x of line x is x and the lines that meet it. Line x goes if C_x ⊆ C_y for a
+   line y that is left. The lines are taken in order of length (of their rounded ends), the shortest first, in rounds until a
+   round takes none away.
+2. **Surveillance** (section 3.2.1): "at least one of the lines in its generation set G(p) must be crossed". For each corner p
+   of the open space, G(p) is the set of all-line map lines through p. A line surveils p if it meets a line of G(p) (touching
+   counts, as for the axial graph; a line of G(p) itself counts). Line x does not go if a corner would then have no line
+   that surveils it.
+
+Note 14. This is a literal reading, and it has these limits:
+
+- **No topological-ring condition.** Section 3.2.2 builds "triangular axial partitions" from each point "for each pair of
+  lines (and also axial stubs formed without reflex extensions)", and the text does not define them fully. spacedepth does
+  not apply this condition. The paper reports that on Gassin and Barnsbury "the topological-rings condition makes no
+  difference to the lines obtained by subset reduction".
+- **Not equal to depthmapX.** On gallery, spacedepth keeps 41 lines. depthmapX 0.10.0 keeps 46 lines in its "Fewest-Line
+  Map (Subsets)", read from its output file, and two of them have connectivity 1; subset elimination alone always removes
+  such a line, so depthmapX protects it with a condition that the paper does not state exactly. On turns both keep 2 lines.
+- **Order.** Without conditions, the paper shows that the graph is unique. With the surveillance condition, the order of
+  removal can change the result; spacedepth fixes the order (shortest first).
+- **Lines, not only the graph.** When two lines have the same set and the same length, which one is kept is arbitrary, as
+  the paper says. spacedepth keeps the one that comes later in its own order.
+
+Not yet: choice (no primary source read).
 
 ## 5. Contracts to prove
 
