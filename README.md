@@ -236,6 +236,7 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Benchmark driver (`bench/`), reads CSR, prints all measures | Works. Its I/O code is not proved. |
 | Step depth from a set of cells (M2, F4) | Proved: the depth of each cell is the length of a shortest walk from the nearest source. Agrees with depthmapX's STEPDEPTH on every cell of the gallery plan. CLI: `--sources A,B,...`. |
 | Neighbourhood size, clustering coefficient, control (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan (control within 1.2e-6, because depthmapX sums in single precision). Radius-limited TD and k are proved, and radius n is proved equal to the global measures. Controllability follows the definition of Turner's Depthmap 4 handbook, not depthmapX (see below). |
+| Graph from a DXF plan (M3, `plan/`) | Works: grid, flood fill and exact visibility give the same cells and edges as depthmapX on the three test plans. Proved memory-safe and free of overflow. About 100 times slower than depthmapX for now. Merge links and GeoJSON are not done. |
 | Command-line tool (`cli/`): edge list in, CSV out | Works; agrees with depthmapX on the three test plans. Its own code (parsing, building the CSR arrays, writing the file) is proved memory-safe, with no contracts. |
 | Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
 
@@ -254,6 +255,7 @@ What is proved, what is not, and what you must trust: [docs/VERIFICATION.md](doc
 | `docs/SPEC.md` | The specification, in ASD-STE100 Simplified Technical English |
 | `docs/ROADMAP.md` | Milestones: functional features, then non-functional requirements |
 | `spacedepth/` | The library crate: `src/` code and contracts, `specs/` definitions, `proofs/` proofs |
+| `plan/` | `spacedepth_plan`: from a DXF plan to a visibility graph (M3) |
 | `cli/` | The command-line tool, `spacedepth_cli`, built on the library |
 | `lemmas-standalone/` | AnTT lemmas that do not need the Rattle compiler |
 | `reference/` | The Python reference implementation |
@@ -282,6 +284,14 @@ bazel-bin/cli/spacedepth_cli edges.txt out.csv                 # the measures of
 python3 tools/compare.py out.csv data.csv                  # compare with a depthmapX export
 python3 reference/spacedepth_ref.py edges.txt ref.csv      # the Python reference implementation
 ```
+
+From a plan, without depthmapX (M3):
+
+```sh
+bazel-bin/cli/spacedepth_cli plan gallery.dxf 0.04 3.1 5.6 out.csv   # DXF, grid spacing, seed point
+```
+
+The output then starts with the columns `x` and `y` of each cell centre.
 
 `edges.txt` holds the vertex count n, then one undirected edge `a b` per line (0 ≤ a, b < n).
 `tools/convert_depthmapx.py` makes it from a depthmapX point-map export.

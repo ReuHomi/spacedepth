@@ -118,6 +118,29 @@ The proofs apply to these exact values.
 Thus `D_k`, `RRA` and `Integration [HH]` are in a separate float layer.
 For the float layer, Rattle proves only that no value is NaN.
 
+## 4.2 From a plan to a graph (M3)
+
+The crate `spacedepth_plan` makes the visibility graph from a DXF plan, as Turner (2004, pp. 9–10) describes it:
+
+1. **Walls.** The LINE, LWPOLYLINE and POLYLINE (with VERTEX) entities of the ENTITIES section are the walls. Other
+   entities are counted and reported, not read. Coordinates are read exactly as integers in nano-units (10⁻⁹ of a
+   drawing unit); a decimal with more than 9 places is rounded half away from zero. The magnitude of a coordinate must
+   be below 2⁶² nano-units.
+2. **Grid.** The centre of cell (i, j) is (i·g, j·g) for the grid spacing g. "Visibility is always assessed from the very
+   centre of the grid square" (Turner 2004, p. 9). That the centres are at whole multiples of g is read from depthmapX's
+   output (see note 7).
+3. **Fill.** From the cell nearest to the seed point, "one grid square at a time, vertically, horizontally or
+   diagonally", to each cell whose centre the current centre can see (Turner 2004, p. 9).
+4. **Graph.** An edge between each two filled cells whose centres see each other: the graph "connect[s] each point
+   location to every other point location that it can currently see" (Turner 2004, p. 10).
+5. **Sight.** p sees q if no wall meets the closed segment pq. A wall that only touches the segment, at an end or along
+   it, blocks the sight (see note 7). The test uses exact integer orientation tests (i128).
+
+Note 7. The handbook does not say where the grid starts or what happens when a line of sight just touches a wall. The two
+rules above are the ones that give depthmapX 0.10.0's cells and edges exactly on the three test plans (gallery at grids
+0.04 and 0.03, rect1x1 at grid 0.02). With the other rule for touching (only a proper crossing blocks), the fill of
+rect1x1 goes out through its walls.
+
 ## 5. Contracts to prove
 
 | ID | Claim |

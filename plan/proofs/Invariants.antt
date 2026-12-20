@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.spacedepth_plan.crate.given use trim-given, add_path-given, read_dxf-given
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+
+-- trim: a ≤ b ≤ the length of the line.
+abbrev pub trim {𝓁} : trim-given {𝓁, _}
+trim = record {
+  loop-a = λ now. (now.a ≤ now.b) × (now.b ≤ length now.line.now);
+  loop-b = λ now. (now.a ≤ now.b) × (now.b ≤ length now.line.now);
+}
+
+abbrev pub add_path {𝓁} : add_path-given {𝓁, _}
+add_path = record {
+  loop-k = λ now. now.k ≤ length now.points.now;
+}
+
+-- read_dxf: the line split keeps start ≤ k ≤ the length of the text; the group and entity loops
+-- stay inside their lists.
+abbrev pub read_dxf {𝓁} : read_dxf-given {𝓁, _}
+read_dxf = record {
+  loop-k = λ now. (now.start ≤ now.k) × (now.k ≤ length now.text.now);
+  loop-g = λ now. now.g ≤ length now.lines;
+  loop-e = λ now. now.e ≤ length now.groups;
+  loop-c = λ now. ⊤;
+  loop-f = λ now. (now.e < now.f) × (now.f ≤ length now.groups) × (now.e < length now.groups);
+}

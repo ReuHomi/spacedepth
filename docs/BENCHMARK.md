@@ -71,3 +71,14 @@ What the proofs give, and depthmapX does not claim:
 - `depths` returns the shortest-path distance from the source (C2), and TD and k are their sums.
 
 See [VERIFICATION.md](VERIFICATION.md) for the exact list and for what must be trusted.
+
+## 5. Making the graph from a plan (M3)
+
+| Plan | Cells | spacedepth `plan` mode, whole run | depthmapX VISPREP (grid, fill, graph) |
+|---|---|---|---|
+| gallery, grid 0.04 | 4332 | 21.0 s (about 2 s of it is the analysis) | 0.2 s |
+| gallery, grid 0.03 | 7643 | 69.0 s | not measured |
+
+spacedepth tests each pair of cells against each wall: 9.4 million pairs × 562 walls on gallery at grid 0.04. The result
+is exact and equal to depthmapX's, but the step is about 100 times slower. A spatial index of the walls (test only the
+walls near the line of sight) is the next step.

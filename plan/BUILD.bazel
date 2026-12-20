@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# From a plan to a visibility graph (M3): DXF reading, grid, flood fill, visibility.
+# Proved memory-safe and free of overflow; the geometry uses exact integer arithmetic.
+rattle_library(
+    name = "spacedepth_plan",
+    deps = [
+        "//spacedepth",
+        "@rattle//library/std",
+    ],
+)

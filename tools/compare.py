@@ -4,6 +4,7 @@
 Usage: compare.py SPACEDEPTH_CSV DEPTHMAPX_DATA_CSV [REL_TOL]
 
 Rows match by order: convert_depthmapx.py keeps the vertex order of the data CSV.
+If both files have x and y columns (plan mode), rows match by cell centre instead.
 The exit code is 0 if all compared columns agree within REL_TOL (default 1e-5), else 1.
 """
 import csv
@@ -32,6 +33,14 @@ def main(ours_csv, theirs_csv, tol="1e-5"):
         theirs = list(csv.DictReader(f))
     if len(ours) != len(theirs):
         sys.exit(f"error: {len(ours)} rows against {len(theirs)} rows")
+    # If both files give cell centres, match rows by position, not by order (plan mode).
+    if ours and "x" in ours[0] and "x" in theirs[0]:
+        key = lambda r: (round(float(r["x"]), 6), round(float(r["y"]), 6))
+        where = {key(r): r for r in theirs}
+        missing = [key(r) for r in ours if key(r) not in where]
+        if missing:
+            sys.exit(f"error: {len(missing)} cells are not in the other file, for example {missing[0]}")
+        theirs = [where[key(r)] for r in ours]
 
     failed = False
     for our_col, their_col in PAIRS:
