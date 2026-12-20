@@ -95,11 +95,12 @@ a proof that the approximate angular depth is never below the exact one.
 2. Isovist measures: area, perimeter, and the measures that the primary sources define.
 3. Float contracts: no NaN, and error bounds where Rattle's float library makes them possible.
 
-### M5 — v0.5: axial analysis (F7)
+### M5 — v0.5: axial analysis (F7) (status: in progress)
 
-1. All-lines map from the plan.
+1. All-lines map from the plan. **Done** (SPEC.md, section 4.5): agrees with depthmapX on three plans.
 2. Fewest-lines map (reduction).
-3. Axial integration (the measures of M1 on the axial graph), local integration (radius 3), and choice (betweenness).
+3. Axial integration (the measures of M1 on the axial graph) and local integration (radius 3). **Done**, also for hand-drawn
+   axial maps (`axial-drawn`). Choice (betweenness): needs a primary source.
 
 ### M6 — v0.6: segment analysis (F8)
 

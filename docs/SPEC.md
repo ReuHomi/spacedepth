@@ -236,7 +236,17 @@ Note 12. The handbook says that for an open plan "Depthmap puts a margin around 
 original width and vertical margin of 25% of the original height is added". On a small open test plan, depthmapX 0.10.0 made
 lines that do not fit this rule. spacedepth does not guess: a line that no wall stops is an error, so the plan must be closed.
 
-Not yet: the fewest-line map (subset elimination, Turner et al. 2005, section 3), hand-drawn axial maps, and choice.
+Hand-drawn axial maps: `spacedepth_cli axial-drawn AXIAL_DXF OUT_CSV [--radius R] [--geojson OUT]` reads each line of the DXF
+as an axial line ("All the lines from visible line layers will be included in the axial map", Turner 2004, p. 21) and
+joins two lines that meet (closed segments, exact on the nano-unit coordinates).
+
+Note 13. On depthmapX's hand-drawn Barnsbury map (`barnsbury_extended1.dxf`, 1100 lines), 2195 of the 2204 connections are
+the same as depthmapX's. The other 9 (5 only in spacedepth, 4 only in depthmapX) are junctions where a line end misses or
+crosses another line by less than 10⁻⁹ units; the coordinates are near 5 × 10⁵, where a double has a precision of about
+10⁻¹⁰. depthmapX uses no tolerance either: on test lines it joins two lines only if they meet in its floating-point
+arithmetic. spacedepth does not add a tolerance.
+
+Not yet: the fewest-line map (subset elimination, Turner et al. 2005, section 3) and choice (no primary source read).
 
 ## 5. Contracts to prove
 
