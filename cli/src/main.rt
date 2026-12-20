@@ -2,7 +2,7 @@
 //!
 //! EDGES is text: the vertex count n, then one undirected edge `a b` per line, with 0 ≤ a, b < n.
 //! OUT_CSV gets `index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,
-//! connectivity,clustering_coefficient,control`.
+//! connectivity,clustering_coefficient,control,controllability`.
 //! An empty cell means that the measure is not defined (docs/SPEC.md).
 //!
 //! Exit status (requirement N5): 0 for success, 2 for bad input, 1 for other errors.
@@ -157,7 +157,7 @@ fn main() -> u8 {
         return FAILED;
     }
 
-    let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control\n");
+    let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability\n");
     let mut mark: Vec<bool> = Vec::new();
     while mark.len() < n {
         mark.push(false);
@@ -185,7 +185,12 @@ fn main() -> u8 {
         assert!(size < 4294967296);
         let clustering = if size >= 2 { kernel::ratio(links, size * (size - 1)) } else { None };
         let control = kernel::control(&offsets, &targets, source);
-        text.push_str(&format!("{},{},{},{},{},{},{},{},{},{},{}\n", source, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh), size, cell(clustering), cell(control)));
+        // Controllability, as Turner (2004), p. 16, defines it: the number of nodes up to radius 2
+        // divided by the connectivity (the number of nodes at radius 1). Like the connectivity, the
+        // count leaves out the node itself (depth 0).
+        let (_, within2) = kernel::totals_within(&depth, 2);
+        let controllability = if size >= 1 && within2 >= 1 { kernel::ratio(within2 - 1, size) } else { None };
+        text.push_str(&format!("{},{},{},{},{},{},{},{},{},{},{},{}\n", source, k, td, cell(md), cell(l), cell(ra), cell(rra), cell(ihh), size, cell(clustering), cell(control), cell(controllability)));
         source += 1;
     }
 

@@ -227,11 +227,17 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and each depth is the shortest-path distance (C2). |
 | Float layer (D_k, RRA, Integration [HH]) | Proved to never give a NaN. Accuracy checked by tests. |
 | Benchmark driver (`bench/`), reads CSR, prints all measures | Works. Its I/O code is not proved. |
-| Neighbourhood size, clustering coefficient, control (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan (control within 1.2e-6, because depthmapX sums in single precision). Radius-limited TD and k are proved, and radius n is proved equal to the global measures. Controllability waits for a decision on its definition (SPEC.md, note 5). |
+| Neighbourhood size, clustering coefficient, control (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan (control within 1.2e-6, because depthmapX sums in single precision). Radius-limited TD and k are proved, and radius n is proved equal to the global measures. Controllability follows the definition of Turner's Depthmap 4 handbook, not depthmapX (see below). |
 | Command-line tool (`cli/`): edge list in, CSV out | Works; agrees with depthmapX on the three test plans. Its own code (parsing, building the CSR arrays, writing the file) is proved memory-safe, with no contracts. |
 | Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
 
 What is proved, what is not, and what you must trust: [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+> [!IMPORTANT]
+> **Controllability follows the Depthmap 4 handbook, not depthmapX.** spacedepth computes
+> controllability as Turner (2004, p. 16) defines it: the number of nodes up to radius 2 divided by the
+> connectivity, both without the node itself. depthmapX's "Visual Controllability" is a different
+> number (roughly the reciprocal), so the two do not agree on this column. See [SPEC.md, note 5](docs/SPEC.md).
 
 ## Layout
 
@@ -282,7 +288,7 @@ output file and leaves an old one as it was.
 - **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
   depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
 - **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
-  Rattle 컴파일러 빌드를 마쳤고, 커널(합계, 평균 깊이, RA), 너비 우선 탐색(최단 거리), 소수 계산 단계(NaN 없음)의 증명이 통과했습니다. 명령줄 도구 `bazel-bin/cli/spacedepth`도 동작하며, 세 시험 평면에서 depthmapX와 결과가 같습니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
+  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. Rattle 컴파일러 빌드를 마쳤고, 커널(합계, 평균 깊이, RA), 너비 우선 탐색(최단 거리), 소수 계산 단계(NaN 없음)의 증명이 통과했습니다. 명령줄 도구 `bazel-bin/cli/spacedepth`도 동작하며, 세 시험 평면에서 depthmapX와 결과가 같습니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
 - **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
   증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
 - **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.

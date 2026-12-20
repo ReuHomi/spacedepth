@@ -68,6 +68,7 @@ For a vertex `v`:
 | Neighbourhood size `k_i` (connectivity) | `|N_i|`, `N_i = {v_j : e_ij ∈ E}` (not `v_i` itself) | always | Turner et al. (2001), page 109 |
 | Control `ctrl_i` | `Σ_{v_j ∈ N_i} 1 / k_j` | `k_i ≥ 1` | Hillier and Hanson (1984), as Turner (2004), p. 16, describes it (see note 4) |
 | Radius-limited `TD_r`, `k_r` | `TD` and `k` over the reached vertices with `d(v, u) ≤ r` | always | Turner (2004), p. 15 |
+| Controllability `ctrlb_i` | `|{u : 1 ≤ d(v_i, u) ≤ 2}| / k_i` | `k_i ≥ 1` | Turner (2004), p. 16 (see note 5) |
 | Clustering coefficient `C_i` | `|{e_jk : v_j, v_k ∈ N_i ∧ e_jk ∈ E}| / (k_i (k_i − 1))` | `k_i ≥ 2` | Turner et al. (2001), page 110 (see note 3) |
 
 Note 1. Turner et al. (2001) write `L_i = (1/|V|) Σ_{v_j ∈ V} d_ij`. The sum includes `d_ii = 0`, and the divisor is `|V|`, not `|V| − 1`.
@@ -88,10 +89,12 @@ summed for all the locations it can see." spacedepth sums in double precision. d
 a single-precision sum reproduces its values within 5e-8, and the double sum differs from them by at most 1.2e-6
 (gallery, grid 0.04) and 1.5e-6 (gallery, grid 0.03, 7643 cells).
 
-Note 5. Controllability is not in spacedepth yet. Turner (2004), p. 16, defines it as "the ratio of the total number of
-nodes up to radius 2 to the connectivity". depthmapX ("Visual Controllability") gives the reciprocal: connectivity
-divided by the number of nodes within radius 2, counting the node itself. On 30 of the 4332 cells of the gallery plan it
-divides by one node fewer. The primary source, Turner (2001b), was not read. The owner decides which definition to use.
+Note 5. Controllability follows Turner (2004), p. 16: "the ratio of the total number of nodes up to radius 2 to the
+connectivity (i.e., the total number of nodes at radius 1)". As in the connectivity, the node itself is not counted:
+`ctrlb_i = |{u : 1 ≤ d(v_i, u) ≤ 2}| / k_i`. This is the owner's decision (2026-12-20). depthmapX ("Visual
+Controllability") gives a different value: the reciprocal, connectivity divided by the number of nodes within radius 2
+counting the node itself, and on 30 of the 4332 cells of the gallery plan one node fewer in that count. So spacedepth
+does not agree with depthmapX on this measure, on purpose. The primary source, Turner (2001b), was not read.
 
 If a condition is not true, the output cell is empty. The program must not divide by zero.
 
