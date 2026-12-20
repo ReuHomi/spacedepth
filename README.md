@@ -22,11 +22,16 @@ The core is written in Rattle, and its contracts are proved by the compiler, not
 - [Status](#status)
 - [한국어 메모](#한국어-메모)
 
-![Integration [HH] on the gallery plan, made by spacedepth from the DXF alone](docs/gallery_integration.svg)
+![Integration [HH] on the example plan, made by spacedepth from the DXF alone](docs/floor_vga.svg)
 
-*Integration [HH] on `gallery.dxf` (depthmapX test data), grid 0.04: the visibility graph and every value were made by
-spacedepth from the DXF file alone. Bright cells are the most integrated, the main corridors; dark cells are the most
-segregated.*
+*Visibility graph analysis of [`examples/floor.dxf`](examples/floor.dxf), grid 0.25 m: Integration [HH] of each cell. The
+visibility graph and every value were made by spacedepth from the DXF file alone. Bright cells are the most integrated (the
+corridor, near the doors); dark cells are the most segregated (the far corners of the rooms).*
+
+![The fewest-line axial map of the example plan](docs/floor_axial.svg)
+
+*Axial analysis of the same plan: the fewest-line map (13 of the 131 lines of the all-line map), coloured by Integration [HH].
+depthmapX 0.10.0 gives the same cells, the same all-line map and the same values on this plan.*
 
 ## What it does
 
@@ -322,7 +327,9 @@ What is proved, what is not, and what you must trust: [docs/VERIFICATION.md](doc
 | `cli/` | The command-line tool, `spacedepth_cli`, built on the library |
 | `lemmas-standalone/` | AnTT lemmas that do not need the Rattle compiler |
 | `reference/` | The Python reference implementation |
-| `tools/` | Scripts that make depthmapX reference data and compare results |
+| `tools/` | Scripts that make depthmapX reference data, compare results and draw maps |
+| `examples/` | An example plan (`floor.dxf`) and the script that draws it |
+| `docs/PORTING.md` | Notes for a port to Rust: what was tested, and what to change |
 
 GitHub's language bar shows the Rattle files as Rust, because GitHub does not know Rattle and Rattle follows Rust's syntax
 (see `.gitattributes`). The AnTT proof files are not counted.
@@ -358,6 +365,19 @@ The output then starts with the columns `x` and `y` of each cell centre. `--geoj
 square polygon with its measures, for QGIS; `python3 tools/svg_map.py OUT.geojson PLAN.dxf integration_hh map.svg`
 draws a map like the one at the top. `--merge LINKS` reads merge links (lines of
 `x1 y1 x2 y2`, as depthmapX writes them): each linked pair counts as one place for the global measures (Turner 2004, p. 31).
+
+Try it on the example plan (the figures above):
+
+```sh
+bazel-bin/cli/spacedepth_cli plan examples/floor.dxf 0.25 10 6 cells.csv --geojson cells.geojson
+bazel-bin/cli/spacedepth_cli axial examples/floor.dxf 10 6 lines.csv --fewest --geojson lines.geojson
+python3 tools/svg_map.py cells.geojson examples/floor.dxf integration_hh cells.svg
+```
+
+**Drawing a plan.** Draw walls with a thickness, as closed shapes (as in `examples/make_floor.py`), or join every wall end
+to another wall. The visibility graph works with any lines, but the all-line axial map takes away each wall end that no other
+wall touches (the "loose ends" of Turner 2004, p. 23), and a free-standing single-line wall then disappears from the
+axial analysis. depthmapX has the same rule.
 
 Axial maps (M5):
 

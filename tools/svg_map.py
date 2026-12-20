@@ -3,7 +3,7 @@
 
 Usage: svg_map.py CELLS_GEOJSON PLAN_DXF MEASURE OUT_SVG [TITLE]
 
-CELLS_GEOJSON comes from `spacedepth_cli plan ... --geojson`. MEASURE is a property name, such as
+CELLS_GEOJSON comes from `spacedepth_cli plan ... --geojson` (cells) or `spacedepth_cli axial ... --geojson` (lines). MEASURE is a property name, such as
 integration_hh. Only LINE and LWPOLYLINE walls are drawn. No package beyond the Python standard library.
 """
 import json
@@ -58,7 +58,10 @@ def main(cells, plan, measure, out_svg, title=""):
     known = [v for v in vals if v is not None]
     lo, hi = min(known), max(known)
     segs = walls(plan)
-    ring = [c for f in features for c in f["geometry"]["coordinates"][0]]
+    def coords(f):
+        g = f["geometry"]
+        return g["coordinates"] if g["type"] == "LineString" else g["coordinates"][0]
+    ring = [c for f in features for c in coords(f)]
     xs = [p[0] for s in segs for p in s] + [c[0] for c in ring]
     ys = [p[1] for s in segs for p in s] + [c[1] for c in ring]
     x0, x1, y0, y1 = min(xs) - 0.1, max(xs) + 0.1, min(ys) - 0.1, max(ys) + 0.1
@@ -69,12 +72,21 @@ def main(cells, plan, measure, out_svg, title=""):
     Y = lambda y: (y1 - y) * sc
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height + 60}" width="{width}" height="{height + 60}" font-family="sans-serif">',
            f'<rect width="{width}" height="{height + 60}" fill="white"/>']
+    lines = []
     for f, v in zip(features, vals):
-        r = f["geometry"]["coordinates"][0]
         fill = "#dddddd" if v is None else colour((v - lo) / (hi - lo) if hi > lo else 0.5)
+        if f["geometry"]["type"] == "LineString":
+            lines.append((v if v is not None else lo, fill, f["geometry"]["coordinates"]))
+            continue
+        r = f["geometry"]["coordinates"][0]
         pts = " ".join(f"{X(a):.2f},{Y(b):.2f}" for a, b in r)
         out.append(f'<polygon points="{pts}" fill="{fill}" stroke="{fill}" stroke-width="0.3"/>')
     for a, b in segs:
+        out.append(f'<line x1="{X(a[0]):.2f}" y1="{Y(a[1]):.2f}" x2="{X(b[0]):.2f}" y2="{Y(b[1]):.2f}" stroke="#999" stroke-width="1"/>') if lines else None
+    # Axial lines: the most integrated on top.
+    for v, fill, ((a, b), (c, d)) in sorted(lines, key=lambda t: t[0]):
+        out.append(f'<line x1="{X(a):.2f}" y1="{Y(b):.2f}" x2="{X(c):.2f}" y2="{Y(d):.2f}" stroke="{fill}" stroke-width="3" stroke-linecap="round"/>')
+    for a, b in ([] if lines else segs):
         out.append(f'<line x1="{X(a[0]):.2f}" y1="{Y(a[1]):.2f}" x2="{X(b[0]):.2f}" y2="{Y(b[1]):.2f}" stroke="black" stroke-width="1.2"/>')
     for i in range(200):
         out.append(f'<rect x="{350 + i}" y="{height + 18}" width="1.2" height="14" fill="{colour(i / 199)}"/>')
