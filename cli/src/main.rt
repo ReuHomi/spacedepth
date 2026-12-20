@@ -112,16 +112,44 @@ fn sources_argument(at: usize) -> Result<Option<Vec<usize>>, ()> {
 
 /// Writes the table of measures to `output`, through a temporary file.
 #[unconfined]
-fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::Point]>, sources: Option<Vec<usize>>, output: &str) -> u8 {
+fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::Point]>, sources: Option<Vec<usize>>, merged: Option<&(spacedepth::Graph, Vec<usize>)>, output: &str) -> u8 {
+    // With merge links, global measures and step depth come from the merged graph, local ones from
+    // the graph itself (Turner 2004, p. 31).
     let step = match &sources {
-        Some(list) => match graph.depths_from(list) {
-            Some(depth) => Some(depth),
-            None => {
-                complain("a source is not a vertex");
-                return BAD_INPUT;
-            }
-        },
         None => None,
+        Some(list) => {
+            let found = match merged {
+                None => graph.depths_from(list),
+                Some((m, group)) => {
+                    let mut mapped: Vec<usize> = Vec::new();
+                    let mut ok = true;
+                    for &s in list {
+                        match group.get(s) {
+                            Some(&g) => mapped.push(g),
+                            None => ok = false,
+                        }
+                    }
+                    let in_merged = if ok { m.depths_from(&mapped) } else { None };
+                    match in_merged {
+                        Some(d) => {
+                            let mut back: Vec<u32> = Vec::new();
+                            for &g in group {
+                                back.push(match d.get(g) { Some(&x) => x, None => spacedepth::UNREACHED });
+                            }
+                            Some(back)
+                        }
+                        None => None,
+                    }
+                }
+            };
+            match found {
+                Some(depth) => Some(depth),
+                None => {
+                    complain("a source is not a vertex");
+                    return BAD_INPUT;
+                }
+            }
+        }
     };
     let mut text = String::new();
     if positions.is_some() {
@@ -130,7 +158,18 @@ fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::P
     text.push_str("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability");
     text.push_str(if step.is_some() { ",step_depth\n" } else { "\n" });
     let rows = graph.analyse();
-    for (v, m) in rows.iter().enumerate() {
+    let global_rows = match merged {
+        Some((m, _)) => Some(m.analyse()),
+        None => None,
+    };
+    for (v, local) in rows.iter().enumerate() {
+        let m = match (merged, &global_rows) {
+            (Some((_, group)), Some(g)) => match group.get(v).and_then(|&k| g.get(k)) {
+                Some(row) => row,
+                None => local,
+            },
+            _ => local,
+        };
         if let Some(points) = positions {
             match points.get(v) {
                 Some(p) => text.push_str(&format!("{},{},", decimal(p.x()), decimal(p.y()))),
@@ -141,7 +180,7 @@ fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::P
             "{},{},{},{},{},{},{},{},{},{},{},{}",
             v, m.node_count, m.total_depth, cell(m.mean_depth), cell(m.mean_shortest_path),
             cell(m.relative_asymmetry), cell(m.real_relative_asymmetry), cell(m.integration_hh),
-            m.connectivity, cell(m.clustering_coefficient), cell(m.control), cell(m.controllability)
+            local.connectivity, cell(local.clustering_coefficient), cell(local.control), cell(local.controllability)
         ));
         if let Some(depth) = &step {
             match depth.get(v) {
@@ -165,7 +204,7 @@ fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::P
     DONE
 }
 
-const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...]";
+const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS]";
 
 /// The edge-list mode.
 #[unconfined]
@@ -195,7 +234,7 @@ fn run_edges(input: &str, output: &str) -> u8 {
         complain(USAGE);
         return BAD_INPUT;
     };
-    write_table(&graph, None, sources, output)
+    write_table(&graph, None, sources, None, output)
 }
 
 /// The plan mode (M3).
@@ -245,11 +284,83 @@ fn run_plan() -> u8 {
         complain("the visibility graph is too large");
         return BAD_INPUT;
     };
-    let Ok(sources) = sources_argument(7) else {
-        complain(USAGE);
-        return BAD_INPUT;
+    // Options: --sources A,B,... and --merge FILE (lines of x1 y1 x2 y2, as depthmapX writes them).
+    let mut sources: Option<Vec<usize>> = None;
+    let mut links: Vec<(usize, usize)> = Vec::new();
+    let mut at = 7;
+    while let Some(flag) = env::args().nth(at) {
+        if flag == "--sources" {
+            let Ok(found) = sources_argument(at) else {
+                complain(USAGE);
+                return BAD_INPUT;
+            };
+            sources = found;
+        } else if flag == "--merge" {
+            let Some(file) = env::args().nth(at.saturating_add(1)) else {
+                complain(USAGE);
+                return BAD_INPUT;
+            };
+            let Ok(text) = fs::read(&file) else {
+                complain("cannot read the merge file");
+                return FAILED;
+            };
+            let mut values: Vec<i64> = Vec::new();
+            for token in text.split(|&b| b == b' ' || b == b'\t' || b == b'\n' || b == b'\r' || b == b',') {
+                if token.len() == 0 {
+                    continue;
+                }
+                match spacedepth_plan::nano(token) {
+                    Some(v) => values.push(v),
+                    None => {
+                        if values.len() > 0 {
+                            complain("the merge file must hold numbers: x1 y1 x2 y2 on each line");
+                            return BAD_INPUT;
+                        }
+                    }
+                }
+            }
+            if values.len() % 4 != 0 {
+                complain("the merge file must hold four numbers for each link");
+                return BAD_INPUT;
+            }
+            let mut q = 0;
+            while q < values.len() {
+                if q.saturating_add(3) >= values.len() {
+                    break;
+                }
+                let (Some(p1), Some(p2)) = (spacedepth_plan::Point::new(values[q], values[q + 1]), spacedepth_plan::Point::new(values[q + 2], values[q + 3])) else {
+                    complain("a merge point is out of range");
+                    return BAD_INPUT;
+                };
+                let (Some(c1), Some(c2)) = (grid.cell_at(p1), grid.cell_at(p2)) else {
+                    complain("a merge point is outside the grid");
+                    return BAD_INPUT;
+                };
+                let (Ok(v1), Ok(v2)) = (cells.binary_search(&c1), cells.binary_search(&c2)) else {
+                    complain("a merge point is not in a filled cell");
+                    return BAD_INPUT;
+                };
+                links.push((v1, v2));
+                q += 4;
+            }
+        } else {
+            complain(USAGE);
+            return BAD_INPUT;
+        }
+        at = at.saturating_add(2);
+    }
+    let merged = if links.len() > 0 {
+        match spacedepth_plan::merge(&graph, &links) {
+            Some(m) => Some(m),
+            None => {
+                complain("internal error: the merge failed");
+                return FAILED;
+            }
+        }
+    } else {
+        None
     };
-    write_table(&graph, Some(&points), sources, &output)
+    write_table(&graph, Some(&points), sources, merged.as_ref(), &output)
 }
 
 #[unconfined]

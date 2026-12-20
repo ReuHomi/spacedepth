@@ -526,3 +526,77 @@ pub fn read_dxf(text: &[u8]) -> Option<Drawing> {
     }
     Some(Drawing { walls, other_entities: other })
 }
+
+/// Merge links (Turner 2004, p. 31): each two linked vertices "are considered one point", and
+/// "it takes zero visual steps to go between them". Returns the merged graph, with one vertex for
+/// each group of linked vertices, and the group of each vertex. The groups follow chains of links.
+/// None if a link names a vertex that is not in the graph.
+pub fn merge(graph: &spacedepth::Graph, links: &[(usize, usize)]) -> Option<(spacedepth::Graph, Vec<usize>)> {
+    let n = graph.vertex_count();
+    let mut group: Vec<usize> = Vec::new();
+    while group.len() < n {
+        group.push(group.len());
+    }
+    for &(a, b) in links {
+        if a >= n || b >= n {
+            return None;
+        }
+    }
+    // Each round moves the least label one more link along each chain; a chain has fewer links
+    // than there are links in all.
+    let rounds = links.len().saturating_add(1);
+    let mut round = 0;
+    while round < rounds {
+        for &(a, b) in links {
+            if a < group.len() && b < group.len() {
+                let least = if group[a] < group[b] { group[a] } else { group[b] };
+                group[a] = least;
+                group[b] = least;
+            }
+        }
+        round += 1;
+    }
+    // Number the groups 0, 1, 2, ... in the order of their least vertex.
+    let mut number: Vec<usize> = Vec::new();
+    while number.len() < n {
+        number.push(usize::MAX);
+    }
+    let mut count: usize = 0;
+    let mut v = 0;
+    while v < n {
+        let Some(&g) = group.get(v) else { return None };
+        if g < number.len() && number[g] == usize::MAX {
+            number[g] = count;
+            count = count.saturating_add(1);
+        }
+        v += 1;
+    }
+    let mut of: Vec<usize> = Vec::new();
+    let mut w = 0;
+    while w < n {
+        let Some(&g) = group.get(w) else { return None };
+        if g >= number.len() || number[g] == usize::MAX {
+            return None;
+        }
+        of.push(number[g]);
+        w += 1;
+    }
+    // One edge between two groups for each edge u < x of the graph between them.
+    let mut edges: Vec<u32> = Vec::new();
+    let mut u = 0;
+    while u < n {
+        for &x in graph.neighbours(u)? {
+            let x = x as usize;
+            if u < x && x < of.len() && u < of.len() && of[u] != of[x] {
+                if of[u] >= 4294967295 || of[x] >= 4294967295 {
+                    return None;
+                }
+                edges.push(of[u] as u32);
+                edges.push(of[x] as u32);
+            }
+        }
+        u += 1;
+    }
+    let merged = spacedepth::Graph::from_edges(count, &edges)?;
+    Some((merged, of))
+}

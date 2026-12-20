@@ -530,6 +530,19 @@ impl Graph {
         Some(depths_from(&self.offsets, &self.targets, sources))
     }
 
+    /// The neighbours of v, or None if v is not a vertex.
+    pub fn neighbours(&self, v: usize) -> Option<&[u32]> {
+        if self.offsets.len() == 0 || v >= self.offsets.len() - 1 {
+            return None;
+        }
+        let lo = self.offsets[v];
+        let hi = self.offsets[v + 1];
+        if lo > hi || hi > self.targets.len() {
+            return None;
+        }
+        Some(&self.targets[lo..hi])
+    }
+
     /// The number of neighbours of v (Turner et al. 2001, p. 109). None if v is not a vertex.
     pub fn neighbourhood_size(&self, v: usize) -> Option<usize> {
         if self.offsets.len() == 0 || v >= self.offsets.len() - 1 {

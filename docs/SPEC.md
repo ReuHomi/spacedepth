@@ -30,7 +30,7 @@ Not included (not in v0.1):
 - Isovists, axial maps, segment maps, agents, scripts, GUI.
 - Local measures (clustering coefficient, control, controllability).
 - Metric and angular VGA.
-- Merge links (the LINK mode of depthmapX). The depthmapX connection export does not include them. Thus a graph with merge links gives different results.
+- Merge links (the LINK mode of depthmapX) in the edge-list mode. The depthmapX connection export does not include them. The plan mode reads them (section 4.2).
 
 ## 3. Input
 
@@ -136,10 +136,19 @@ The crate `spacedepth_plan` makes the visibility graph from a DXF plan, as Turne
 5. **Sight.** p sees q if no wall meets the closed segment pq. A wall that only touches the segment, at an end or along
    it, blocks the sight (see note 7). The test uses exact integer orientation tests (i128).
 
+6. **Merge links.** Each two linked cells "are considered one point. It takes zero visual (or, indeed, metric) steps to
+   go between them. The merge is also purely for global analysis of the graph (including calculating step depths)" and
+   "local measures ignore the VGA merge" (Turner 2004, p. 31). spacedepth merges each group of linked cells into one vertex
+   for the global measures and step depth, and uses the graph without merges for connectivity, clustering coefficient,
+   control and controllability. A merged group counts once in the node count. The links come as a file of `x1 y1 x2 y2`
+   lines, as depthmapX writes them; each point names the cell whose centre is nearest.
+
 Note 7. The handbook does not say where the grid starts or what happens when a line of sight just touches a wall. The two
 rules above are the ones that give depthmapX 0.10.0's cells and edges exactly on the three test plans (gallery at grids
 0.04 and 0.03, rect1x1 at grid 0.02). With the other rule for touching (only a proper crossing blocks), the fill of
-rect1x1 goes out through its walls.
+rect1x1 goes out through its walls. With merge links, the global measures equal depthmapX's on gallery with the two links
+of `gallery_connected.graph`, and with those two plus the two of `gallery_connected_merge_links.txt` (depthmapX's own
+regression case).
 
 ## 5. Contracts to prove
 
