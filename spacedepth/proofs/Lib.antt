@@ -2,7 +2,10 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.spacedepth.crate.needs use depths-loop-e-init-goal, depths-in_bounds-value-3-goal, depths-in_bounds-value-4-goal,
+from Rattle.spacedepth.crate.needs use impl-Graph-3-depths_from-depths_from-requires-clause-from-goal,
+    depths_from-loop-i-init-goal, depths_from-overflow_sub-left-goal,
+    depths_from-loop-i-preserved-goal, depths_from-loop-frontier-init-goal, depths_from-loop-e-init-goal, depths_from-in_bounds-value-4-goal, depths_from-in_bounds-value-5-goal, depths_from-overflow_sub-left-then-deref-eq4294967295-goal, depths_from-loop-e-preserved-goal, depths_from-loop-u-preserved-goal, depths_from-loop-frontier-preserved-goal,
+    depths-loop-e-init-goal, depths-in_bounds-value-3-goal, depths-in_bounds-value-4-goal,
     depths-loop-frontier-init-goal, depths-overflow_sub-left-then-deref-eq4294967295-goal, depths-loop-e-preserved-goal,
     depths-loop-u-preserved-goal, depths-loop-frontier-preserved-goal,
     cluster_links-loop-e-init-goal, cluster_links-in_bounds-value-goal, cluster_links-in_bounds-offsets-3-goal,
@@ -212,3 +215,194 @@ control-in_bounds-offsets-3 known = grind (below_bound (length known.args.offset
 
 pub control-in_bounds-offsets-4 {𝓁} : control-in_bounds-offsets-4-goal {𝓁}
 control-in_bounds-offsets-4 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)
+
+-- depths_from: the same proofs as for depths, with the set of sources.
+pub depths_from-loop-e-init {𝓁} : depths_from-loop-e-init-goal {𝓁}
+depths_from-loop-e-init known = grind (chain_bound 0 (length known.args.targets.now) known.args.offsets.now (known.loop-u.u + 1) known.element-offsets-2.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).0 known.element-offsets-2.is)
+pub depths_from-in_bounds-value-4 {𝓁} : depths_from-in_bounds-value-4-goal {𝓁}
+depths_from-in_bounds-value-4 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)
+pub depths_from-in_bounds-value-5 {𝓁} : depths_from-in_bounds-value-5-goal {𝓁}
+depths_from-in_bounds-value-5 known = grind (below_bound (length known.args.offsets.now - 1) known.args.targets.now known.loop-e.e known.element-targets.value (csr_parts known.args.offsets.now known.args.targets.now known.requires.csr).1 known.element-targets.is)
+pub depths_from-overflow_sub-left-then-deref-eq4294967295 {𝓁} : depths_from-overflow_sub-left-then-deref-eq4294967295-goal {𝓁}
+depths_from-overflow_sub-left-then-deref-eq4294967295 known = grind (count_set)
+pub depths_from-loop-e-preserved {𝓁} : depths_from-loop-e-preserved-goal {𝓁}
+depths_from-loop-e-preserved known =
+  let E = known.loop-e.invariant in
+  let neV : (known.loop-frontier.level + 1) ≢ unreached = λ h. grind (h, E.4, E.1, known.requires.small) in
+  let neLv : known.loop-frontier.level ≢ unreached = λ h. grind (h, E.4, E.1, known.requires.small) in
+  elim known.if-deref-eq4294967295-then-deref-level.branch [
+  | inl way ↦
+    let gw : get_elem? known.loop-e.depth known.w.result ≡ Some unreached = grind in
+    let eqD : known.if-deref-eq4294967295-then-deref-level.depth ≡ set known.loop-e.depth known.w.result (known.loop-frontier.level + 1) = grind in
+    let inW : known.w.result < length known.loop-e.depth = grind (at_bound known.loop-e.depth known.w.result gw) in
+    rw (eqD, way.left-is, way.next-is) (
+      grind (length-set known.loop-e.depth known.w.result (known.loop-frontier.level + 1), E.0),
+      E.1,
+      (λ i s g. keep known.loop-e.depth known.w.result s 0 (known.loop-frontier.level + 1) gw (E.2 i s g) (λ h. grind (h))),
+      grind (E.3, E.7, way.left.is, way.next.is, count_set known.loop-e.depth known.w.result (known.loop-frontier.level + 1) gw neV),
+      E.4, E.5, E.6,
+      grind (E.7, way.left.is, count_set known.loop-e.depth known.w.result (known.loop-frontier.level + 1) gw neV),
+      (λ x g. E.8 x (back known.loop-e.depth known.w.result x 0 (known.loop-frontier.level + 1) g (λ h. grind (h)))),
+      (λ x a g lt. elim (same_or_not x known.w.result) [
+        | inl p ↦
+          let ha : a ≡ known.loop-frontier.level = grind (at_set_same known.loop-e.depth known.w.result (known.loop-frontier.level + 1) inW, p, g) in
+          (known.loop-u.u, rw ha (keep known.loop-e.depth known.w.result known.loop-u.u known.loop-frontier.level (known.loop-frontier.level + 1) gw E.14 neLv),
+            (known.loop-e.e, known.element-offsets.value, known.element-offsets-2.value,
+             known.element-offsets.is, known.element-offsets-2.is, E.15, known.loop-e-test.is,
+             grind (known.element-targets.is, known.w.is, p)))
+        | inr p ↦
+          let par = E.9 x a (sym (at_set_other known.loop-e.depth known.w.result x (known.loop-frontier.level + 1) p) ∙ g) lt in
+          (par.0, keep known.loop-e.depth known.w.result par.0 a (known.loop-frontier.level + 1) gw par.1 (λ h. grind (h, lt)), par.2)
+        ]),
+      (λ x a g lt. elim (same_or_not x known.w.result) [
+        | inl p ↦ grind (at_set_same known.loop-e.depth known.w.result (known.loop-frontier.level + 1) inW, p, g)
+        | inr p ↦ E.10 x a (sym (at_set_other known.loop-e.depth known.w.result x (known.loop-frontier.level + 1) p) ∙ g) lt
+        ]),
+      (λ x a g lt y edge.
+        let c = E.11 x a (back known.loop-e.depth known.w.result x a (known.loop-frontier.level + 1) g (λ h. grind (h, lt))) lt y edge in
+        (c.0, keep known.loop-e.depth known.w.result y c.0 (known.loop-frontier.level + 1) gw c.1 (λ h. grind (h, c.2, lt, E.4, E.1, known.requires.small)), c.2)),
+      (λ u' lt g y edge.
+        let c = E.12 u' lt (back known.loop-e.depth known.w.result u' known.loop-frontier.level (known.loop-frontier.level + 1) g (λ h. grind (h))) y edge in
+        (c.0, keep known.loop-e.depth known.w.result y c.0 (known.loop-frontier.level + 1) gw c.1 (λ h. grind (h, c.2, E.4, E.1, known.requires.small)), c.2)),
+      (λ h. absurd (grind (h, way.next.is))),
+      keep known.loop-e.depth known.w.result known.loop-u.u known.loop-frontier.level (known.loop-frontier.level + 1) gw E.14 neLv,
+      grind (E.15, known.e.is),
+      (λ e' y le lt gt. elim (same_or_not e' known.loop-e.e) [
+        | inl p ↦
+          let hy : y ≡ known.w.result = grind (p, gt, known.element-targets.is, known.w.is) in
+          ((known.loop-frontier.level + 1), rw hy (at_set_same known.loop-e.depth known.w.result (known.loop-frontier.level + 1) inW), grind)
+        | inr p ↦
+          let c = E.16 e' y le (grind (lt, known.e.is, p)) gt in
+          (c.0, keep known.loop-e.depth known.w.result y c.0 (known.loop-frontier.level + 1) gw c.1 (λ h. grind (h, c.2, E.4, E.1, known.requires.small)), c.2)
+        ]))
+  | inr way ↦
+    let gW : get_elem? known.loop-e.depth known.w.result ≡ Some known.element-value-2.value = grind in
+    rw (way.depth-is, way.left-is, way.next-is) (
+      E.0, E.1, E.2, E.3, E.4, E.5, E.6, E.7, E.8, E.9, E.10, E.11, E.12, E.13, E.14,
+      grind (E.15, known.e.is),
+      (λ e' y le lt gt. elim (same_or_not e' known.loop-e.e) [
+        | inl p ↦
+          let hy : y ≡ known.w.result = grind (p, gt, known.element-targets.is, known.w.is) in
+          (known.element-value-2.value, rw hy gW,
+            E.10 known.w.result known.element-value-2.value gW (grind (way.if-deref-eq4294967295-then-deref-level.is, known.ranges-value-2.value)))
+        | inr p ↦ E.16 e' y le (grind (lt, known.e.is, p)) gt
+        ]))
+  ]
+pub depths_from-loop-u-preserved {𝓁} : depths_from-loop-u-preserved-goal {𝓁}
+depths_from-loop-u-preserved known = elim known.if-deref-level.branch [
+  | inl way ↦
+    let inv = way.loop-e.invariant in
+    rw (way.depth-is, way.left-is, way.next-is) (
+      inv.0, inv.1, inv.2, inv.3, inv.4, grind (inv.5, known.u.is), inv.7,
+      inv.8, inv.9, inv.10, inv.11,
+      (λ u' lt g. elim (same_or_not u' known.loop-u.u) [
+        | inl p ↦ rw p (λ w edge. inv.16 edge.0 w
+            (grind (edge.3, edge.5, way.element-offsets.is, p))
+            (grind (edge.4, edge.6, way.element-offsets-2.is, way.loop-e-test.is, p))
+            edge.7)
+        | inr p ↦ inv.12 u' (grind (known.u.is)) g
+        ]),
+      inv.13)
+  | inr way ↦
+    let inv = known.loop-u.invariant in
+    rw (way.depth-is, way.left-is, way.next-is) (
+      inv.0, inv.1, inv.2, inv.3, inv.4, grind (known.loop-u-test.is, known.u.is), inv.6,
+      inv.7, inv.8, inv.9, inv.10,
+      (λ u' lt g. elim (same_or_not u' known.loop-u.u) [
+        | inl p ↦ absurd (way.if-deref-level.is (grind (p, g, known.element-value.is, known.deref-2.ensures.value)))
+        | inr p ↦ inv.11 u' (grind (known.u.is)) g
+        ]),
+      inv.12)
+  ]
+pub depths_from-loop-frontier-preserved {𝓁} : depths_from-loop-frontier-preserved-goal {𝓁}
+depths_from-loop-frontier-preserved known =
+  let inv = known.loop-u.invariant in
+  ( grind (inv.0), grind (inv.1), grind (inv.2),
+    grind (inv.3, inv.4, known.level.is), grind (inv.6),
+    inv.7, inv.8, rw known.level.is inv.9,
+    (λ u a g lt. elim (same_or_not a known.loop-frontier.level) [
+      | inl p ↦ rw p (inv.11 u (grind (at_bound known.loop-u.depth u g, inv.0, inv.5)) (rw p at g))
+      | inr p ↦ inv.10 u a g (grind (known.level.is))
+      ]),
+    (λ h. rw known.level.is (inv.12 h)),
+    grind (inv.4, known.level.is))
+
+-- depths_from, the start: every vertex is unreached.
+pub depths_from-loop-i-init {𝓁} : depths_from-loop-i-init-goal {𝓁}
+depths_from-loop-i-init known =
+  let L = known.loop-depth.invariant in
+  ( grind (L.0, L.1), grind (L.1), grind (L.2, L.0), grind (L.2, L.0),
+    (λ j t lt g. absurd (grind (lt))),
+    (λ v g. absurd (grind (count_full known.loop-depth.depth v 0 L.2 g))),
+    (λ v a g. inr (count_full known.loop-depth.depth v a L.2 g)),
+    (λ h v g. grind (count_full known.loop-depth.depth v 0 L.2 g)),
+    grind )
+
+-- A source that is still unreached makes left at least 1.
+pub depths_from-overflow_sub-left {𝓁} : depths_from-overflow_sub-left-goal {𝓁}
+depths_from-overflow_sub-left known = grind (count_set)
+
+-- One source: if it is unreached, it gets 0 and becomes part of the frontier.
+pub depths_from-loop-i-preserved {𝓁} : depths_from-loop-i-preserved-goal {𝓁}
+depths_from-loop-i-preserved known =
+  let I = known.loop-i.invariant in
+  let ne0 : 0 ≢ unreached = λ h. grind (h) in
+  elim known.if-deref-eq4294967295.branch [
+  | inl way ↦
+    let gw : get_elem? known.loop-i.depth known.element-sources.value ≡ Some unreached = grind in
+    let eqD : known.if-deref-eq4294967295.depth ≡ set known.loop-i.depth known.element-sources.value 0 = grind in
+    let inS : known.element-sources.value < length known.loop-i.depth = grind (at_bound known.loop-i.depth known.element-sources.value gw) in
+    rw (eqD, way.left-is, way.frontier-is) (
+      grind (length-set known.loop-i.depth known.element-sources.value 0, I.0),
+      I.1,
+      grind (I.2, way.left.is, count_set known.loop-i.depth known.element-sources.value 0 gw ne0),
+      grind (I.3, I.2, way.left.is, way.frontier.is, count_set known.loop-i.depth known.element-sources.value 0 gw ne0),
+      (λ j t lt g. elim (same_or_not j known.loop-i.i) [
+        | inl p ↦ let ht : t ≡ known.element-sources.value = grind (p, g, known.element-sources.is) in rw ht (at_set_same known.loop-i.depth known.element-sources.value 0 inS)
+        | inr p ↦ keep known.loop-i.depth known.element-sources.value t 0 0 gw (I.4 j t (grind (lt, known.i.is, p)) g) ne0
+        ]),
+      (λ v g. elim (same_or_not v known.element-sources.value) [
+        | inl p ↦ (known.loop-i.i, grind (p, known.element-sources.is))
+        | inr p ↦ I.5 v (sym (at_set_other known.loop-i.depth known.element-sources.value v 0 p) ∙ g)
+        ]),
+      (λ v a g. elim (same_or_not v known.element-sources.value) [
+        | inl p ↦ inl (grind (at_set_same known.loop-i.depth known.element-sources.value 0 inS, p, g))
+        | inr p ↦ I.6 v a (sym (at_set_other known.loop-i.depth known.element-sources.value v 0 p) ∙ g)
+        ]),
+      (λ h. absurd (grind (h, way.frontier.is))),
+      grind (known.i.is, I.8))
+  | inr way ↦
+    let gs : get_elem? known.loop-i.depth known.element-sources.value ≡ Some known.element-value.value = grind in
+    rw (way.depth-is, way.left-is, way.frontier-is) (
+      I.0, I.1, I.2, I.3,
+      (λ j t lt g. elim (same_or_not j known.loop-i.i) [
+        | inl p ↦
+          let ht : t ≡ known.element-sources.value = grind (p, g, known.element-sources.is) in
+          elim (I.6 known.element-sources.value known.element-value.value gs) [
+            | inl z ↦ rw ht (rw z at gs)
+            | inr u ↦ absurd (way.if-deref-eq4294967295.is u)
+            ]
+        | inr p ↦ I.4 j t (grind (lt, known.i.is, p)) g
+        ]),
+      I.5, I.6, I.7,
+      grind (known.i.is, I.8))
+  ]
+
+-- After the sources: level 0, the sources at depth 0, every other vertex unreached.
+pub depths_from-loop-frontier-init {𝓁} : depths_from-loop-frontier-init-goal {𝓁}
+depths_from-loop-frontier-init known =
+  let I = known.loop-i.invariant in
+  ( I.0, I.1,
+    (λ j t g. I.4 j t (grind (at_bound known.args.sources.now j g, known.loop-i-test.is)) g),
+    (λ h. grind (I.3)),
+    I.2, I.5,
+    (λ v a g lt. elim (I.6 v (a + 1) g) [ | inl z ↦ absurd (grind (z)) | inr u ↦ absurd (grind (u, lt)) ]),
+    (λ v a g lt. elim (I.6 v a g) [ | inl z ↦ grind (z) | inr u ↦ absurd (grind (u, lt)) ]),
+    (λ u a g lt. absurd (grind (lt))),
+    I.7,
+    grind )
+
+-- Graph::depths_from: indices_below said yes, so each source is a vertex.
+pub impl-Graph-3-depths_from-depths_from-requires-clause-from {𝓁} : impl-Graph-3-depths_from-depths_from-requires-clause-from-goal {𝓁}
+impl-Graph-3-depths_from-depths_from-requires-clause-from known =
+  λ i t g. grind (below_bound (known.len-2.result - 1) known.args.sources.now i t (grind) g)

@@ -18,7 +18,7 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.spacedepth.specs use Edge, IsBfsLabel, unreached
+from Rattle.spacedepth.specs use Edge, IsBfsLabel, IsMultiBfsLabel, unreached
 
 -- A walk with n edges from s to u.
 pub data Walk (offsets targets : List ℕ) (s : ℕ) : ℕ → ℕ → Type 0 where
@@ -57,3 +57,38 @@ mod _ {offsets targets depth : List ℕ} {s : ℕ}
   pub unreached_has_no_walk : (u n : ℕ) → get_elem? depth u ≡ Some unreached → Walk offsets targets s u n → ⊥
   unreached_has_no_walk u n e w =
     let r = walk_bounds_label w in grind (r.1, r.2, e)
+
+-- F4: the same for a set of sources. The depth of a reached vertex is the length of a walk from
+-- some source, and no walk from any source is shorter.
+mod _ {offsets targets depth sources : List ℕ}
+    (label : IsMultiBfsLabel offsets targets sources depth)
+    (below : (v a : ℕ) → get_elem? depth v ≡ Some a → a < unreached → a < length depth)
+    (small : length depth < unreached) where
+
+  pub label_has_walk_from : (a u : ℕ) → get_elem? depth u ≡ Some a → a < unreached
+    → (i : ℕ) × (s : ℕ) × (get_elem? sources i ≡ Some s) × Walk offsets targets s u a
+  label_has_walk_from zero u e lt = let p = label.1 u e in (p.0, u, p.1, here)
+  label_has_walk_from (suc a) u e lt =
+    let p = label.3 u a (subst (λ x. get_elem? depth u ≡ Some x) (omega) e) (omega lt) in
+    let r = label_has_walk_from a p.0 p.1 (omega lt) in
+    (r.0, r.1, r.2, step r.3 p.2)
+
+  pub walk_bounds_label_from : (i s : ℕ) → get_elem? sources i ≡ Some s → {u n : ℕ} → Walk offsets targets s u n
+    → (a : ℕ) × (get_elem? depth u ≡ Some a) × (a < unreached) × (a ≤ n)
+  walk_bounds_label_from i s g here = (zero, label.0 i s g, omega, omega)
+  walk_bounds_label_from i s g (step w e) =
+    let r = walk_bounds_label_from i s g w in
+    let c = label.2 _ _ r.0 r.1 r.2 e in
+    (c.0, c.1, omega (c.2, below _ r.0 r.1 r.2, small), omega (r.3, c.2))
+
+  pub label_is_distance_from : (u a : ℕ) → get_elem? depth u ≡ Some a → a < unreached
+    → ((i : ℕ) × (s : ℕ) × (get_elem? sources i ≡ Some s) × Walk offsets targets s u a)
+      × ((i s n : ℕ) → get_elem? sources i ≡ Some s → Walk offsets targets s u n → a ≤ n)
+  label_is_distance_from u a e lt =
+    (label_has_walk_from a u e lt,
+     λ i s n g w. let r = walk_bounds_label_from i s g w in grind (r.1, r.3, e))
+
+  pub unreached_has_no_walk_from : (u i s n : ℕ) → get_elem? depth u ≡ Some unreached
+    → get_elem? sources i ≡ Some s → Walk offsets targets s u n → ⊥
+  unreached_has_no_walk_from u i s n e g w =
+    let r = walk_bounds_label_from i s g w in grind (r.1, r.2, e)

@@ -49,7 +49,7 @@ A cell where a measure is not defined (for example, integration where $RA = 0$) 
 - A malformed input file gives an error and no partial output (tested, not proved: the parsing code has no contract).
 
 **Also there, ahead of the roadmap (M2, in part).** Neighbourhood size, clustering coefficient, control, controllability,
-and radius-limited TD and k.
+radius-limited TD and k, and step depth from a set of cells.
 
 **Not there yet.** Building the visibility graph from a plan (depthmapX does this step for now), merge links, Teklenburg's
 integration score, entropy, metric and angular analysis, axial and segment maps, agents, and a GUI.
@@ -234,6 +234,7 @@ Work in progress. v0.1 is not released. The milestones and the order of work are
 | Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and each depth is the shortest-path distance (C2). |
 | Float layer (D_k, RRA, Integration [HH]) | Proved to never give a NaN. Accuracy checked by tests. |
 | Benchmark driver (`bench/`), reads CSR, prints all measures | Works. Its I/O code is not proved. |
+| Step depth from a set of cells (M2, F4) | Proved: the depth of each cell is the length of a shortest walk from the nearest source. Agrees with depthmapX's STEPDEPTH on every cell of the gallery plan. CLI: `--sources A,B,...`. |
 | Neighbourhood size, clustering coefficient, control (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan (control within 1.2e-6, because depthmapX sums in single precision). Radius-limited TD and k are proved, and radius n is proved equal to the global measures. Controllability follows the definition of Turner's Depthmap 4 handbook, not depthmapX (see below). |
 | Command-line tool (`cli/`): edge list in, CSV out | Works; agrees with depthmapX on the three test plans. Its own code (parsing, building the CSR arrays, writing the file) is proved memory-safe, with no contracts. |
 | Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
@@ -302,7 +303,7 @@ let depth = graph.depths(1)?;                                     // [1, 0, 1, 2
 | API | What it gives |
 |---|---|
 | `Graph::from_edges(n, edges)`, `Graph::from_csr(offsets, targets)` | A graph, or `None` for bad input. The shape is proved once, here. |
-| `Graph::depths(v)` | The step depth of each vertex from `v`: the shortest-path distance (proved), or `UNREACHED`. |
+| `Graph::depths(v)`, `Graph::depths_from(sources)` | The step depth of each vertex from `v`, or from the nearest source: the shortest-path distance (proved), or `UNREACHED`. |
 | `Graph::measures(v, mark)`, `Graph::analyse()` | `Measures`: node count, TD, MD, L, RA, RRA, Integration [HH], connectivity, clustering coefficient, control, controllability. |
 | `totals`, `totals_within`, `mean_depth`, `relative_asymmetry`, `diamond`, … | The proved building blocks, for your own measures. |
 

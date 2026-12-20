@@ -79,6 +79,18 @@ pub fn targets_below(targets: &[u32], n: usize) -> bool
     true
 }
 
+/// Returns true if each index is less than `n`.
+pub fn indices_below(indices: &[usize], n: usize) -> bool
+    ensures { result ≡ specs.all_below n indices.now }
+{
+    for &x in indices {
+        if x >= n {
+            return false;
+        }
+    }
+    true
+}
+
 /// Returns true if the offsets go up from 0, never down, and the last one is `end`.
 pub fn offsets_chain(offsets: &[usize], end: usize) -> bool
     ensures { result ≡ specs.chain 0 offsets.now end }
@@ -126,6 +138,62 @@ pub fn depths(offsets: &[usize], targets: &[u32], source: usize) -> Vec<u32>
     let mut left: usize = n - 1;
     let mut level: u32 = 0;
     let mut frontier: usize = 1;
+    while frontier > 0 {
+        let base = left;
+        let mut next: usize = 0;
+        let mut u: usize = 0;
+        while u < n {
+            if depth[u] == level {
+                let mut e = offsets[u];
+                let end = offsets[u + 1];
+                while e < end {
+                    let w = targets[e] as usize;
+                    if depth[w] == UNREACHED {
+                        depth[w] = level + 1;
+                        left -= 1;
+                        next += 1;
+                    }
+                    e += 1;
+                }
+            }
+            u += 1;
+        }
+        frontier = next;
+        level += 1;
+    }
+    depth
+}
+
+/// The step depth of each vertex from the nearest of a set of sources (multi-source breadth-first
+/// search; Turner 2004, "step depth" from a selection of locations). Each source gets 0; a vertex
+/// that no source can reach gets UNREACHED. With no source, every vertex is UNREACHED.
+pub fn depths_from(offsets: &[usize], targets: &[u32], sources: &[usize]) -> Vec<u32>
+    requires csr { specs.is_csr offsets.now targets.now ≡ true }
+    requires small { length offsets.now < 4294967296 }
+    requires from { specs.SourcesAreVertices sources.now (length offsets.now - 1) }
+    ensures length { length result ≡ length offsets.now - 1 }
+    ensures label { specs.IsMultiBfsLabel offsets.now targets.now sources.now result }
+    ensures below_count { (v a : ℕ) → item_at result v ≡ Some a → a < specs.unreached → a < length result }
+{
+    let n = offsets.len() - 1;
+    let mut depth: Vec<u32> = Vec::new();
+    while depth.len() < n {
+        depth.push(UNREACHED);
+    }
+    // `left` counts the vertices that are not reached. `frontier` counts the vertices at `level`.
+    let mut left: usize = n;
+    let mut frontier: usize = 0;
+    let mut i = 0;
+    while i < sources.len() {
+        let s = sources[i];
+        if depth[s] == UNREACHED {
+            depth[s] = 0;
+            left -= 1;
+            frontier += 1;
+        }
+        i += 1;
+    }
+    let mut level: u32 = 0;
     while frontier > 0 {
         let base = left;
         let mut next: usize = 0;
@@ -451,6 +519,17 @@ pub struct Measures {
 }
 
 impl Graph {
+    /// The step depth of each vertex from the nearest of `sources` (F4). None if a source is not a vertex.
+    pub fn depths_from(&self, sources: &[usize]) -> Option<Vec<u32>> {
+        if self.offsets.len() == 0 {
+            return None;
+        }
+        if !indices_below(sources, self.offsets.len() - 1) {
+            return None;
+        }
+        Some(depths_from(&self.offsets, &self.targets, sources))
+    }
+
     /// The number of neighbours of v (Turner et al. 2001, p. 109). None if v is not a vertex.
     pub fn neighbourhood_size(&self, v: usize) -> Option<usize> {
         if self.offsets.len() == 0 || v >= self.offsets.len() - 1 {

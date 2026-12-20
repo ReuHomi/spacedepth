@@ -67,6 +67,7 @@ For a vertex `v`:
 | Integration `[HH]` | `1 / RRA` | `k ≥ 3` and `RA > 0` | see note 2 |
 | Neighbourhood size `k_i` (connectivity) | `|N_i|`, `N_i = {v_j : e_ij ∈ E}` (not `v_i` itself) | always | Turner et al. (2001), page 109 |
 | Control `ctrl_i` | `Σ_{v_j ∈ N_i} 1 / k_j` | `k_i ≥ 1` | Hillier and Hanson (1984), as Turner (2004), p. 16, describes it (see note 4) |
+| Step depth from a set `S` | `d(S, u) = min_{s ∈ S} d(s, u)`; unreached if no source reaches `u` | always | Turner (2004), section 3, p. 12 (see note 6) |
 | Radius-limited `TD_r`, `k_r` | `TD` and `k` over the reached vertices with `d(v, u) ≤ r` | always | Turner (2004), p. 15 |
 | Controllability `ctrlb_i` | `|{u : 1 ≤ d(v_i, u) ≤ 2}| / k_i` | `k_i ≥ 1` | Turner (2004), p. 16 (see note 5) |
 | Clustering coefficient `C_i` | `|{e_jk : v_j, v_k ∈ N_i ∧ e_jk ∈ E}| / (k_i (k_i − 1))` | `k_i ≥ 2` | Turner et al. (2001), page 110 (see note 3) |
@@ -95,6 +96,11 @@ connectivity (i.e., the total number of nodes at radius 1)". As in the connectiv
 Controllability") gives a different value: the reciprocal, connectivity divided by the number of nodes within radius 2
 counting the node itself, and on 30 of the 4332 cells of the gallery plan one node fewer in that count. So spacedepth
 does not agree with depthmapX on this measure, on purpose. The primary source, Turner (2001b), was not read.
+
+Note 6. Turner (2004) lets the user select "a point (or range of points)" and gives each location its number of visual
+steps from the selection. The handbook does not write a formula; spacedepth reads it as the distance to the nearest
+selected point. depthmapX ("Visual Step Depth", mode STEPDEPTH) agrees with this reading on every cell of the gallery
+plan, from three points.
 
 If a condition is not true, the output cell is empty. The program must not divide by zero.
 

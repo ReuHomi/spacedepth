@@ -1,8 +1,9 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.spacedepth.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, cluster_links-given, totals_within-given, control-given, impl-Graph-2-from_edges-given, impl-Graph-3-analyse-given
-from Rattle.spacedepth.specs use total_depth, node_count, total_depth_within, node_count_within, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow
+from Rattle.spacedepth.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, depths_from-given, cluster_links-given, totals_within-given, control-given, impl-Graph-2-from_edges-given, impl-Graph-3-analyse-given, indices_below-given
+from Rattle.spacedepth.specs use total_depth, node_count, total_depth_within, node_count_within, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow,
+    SourcesZero, OnlySources, ZeroOrUnreached
 from native.List use get_elem?
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
@@ -86,6 +87,64 @@ depths = record {
   loop-e-measure = λ now. now.end - now.e;
 }
 
+abbrev pub depths_from {𝓁} : depths_from-given {𝓁, _}
+depths_from = record {
+  loop-depth = λ now. (length now.depth ≤ now.n) × (now.n + 1 ≡ length now.offsets.now)
+    × (unreached_count now.depth ≡ length now.depth);
+  loop-depth-measure = λ now. now.n - length now.depth;
+  loop-i = λ now. (length now.depth ≡ now.n) × (now.n + 1 ≡ length now.offsets.now)
+    × (now.left ≡ unreached_count now.depth) × (now.left + now.frontier ≡ now.n)
+    × ((j s : ℕ) → j < now.i → get_elem? now.sources.now j ≡ Some s → get_elem? now.depth s ≡ Some 0)
+    × OnlySources now.sources.now now.depth
+    × ZeroOrUnreached now.depth
+    × ((now.frontier ≡ 0) → NoneAt 0 now.depth)
+    × (now.i ≤ length now.sources.now);
+  loop-i-measure = λ now. length now.sources - now.i;
+  loop-frontier = λ now.
+    (length now.depth ≡ now.n) × (now.n + 1 ≡ length now.offsets.now)
+    × SourcesZero now.sources.now now.depth
+    × ((0 < now.frontier) → now.level + now.left < now.n)
+    × (now.left ≡ unreached_count now.depth)
+    × OnlySources now.sources.now now.depth
+    × HasParents now.offsets.now now.targets.now now.depth
+    × AtMost now.level now.depth
+    × ClosedBelow now.offsets.now now.targets.now now.depth now.level
+    × ((now.frontier ≡ 0) → NoneAt now.level now.depth)
+    × (now.level < now.n + 1);
+  loop-frontier-measure = λ now. now.left + now.frontier;
+  loop-u = λ now.
+    (length now.depth ≡ now.n) × (now.n + 1 ≡ length now.offsets.now)
+    × SourcesZero now.sources.now now.depth
+    × (now.left + now.next ≡ now.base) × (now.level + now.base < now.n) × (now.u ≤ now.n)
+    × (now.left ≡ unreached_count now.depth)
+    × OnlySources now.sources.now now.depth
+    × HasParents now.offsets.now now.targets.now now.depth
+    × AtMost (now.level + 1) now.depth
+    × ClosedBelow now.offsets.now now.targets.now now.depth now.level
+    × ((u' : ℕ) → u' < now.u → get_elem? now.depth u' ≡ Some now.level
+        → Closed now.offsets.now now.targets.now now.depth u' now.level)
+    × ((now.next ≡ 0) → NoneAt (now.level + 1) now.depth);
+  loop-u-measure = λ now. now.n - now.u;
+  loop-e = λ now.
+    (length now.depth ≡ now.n) × (now.n + 1 ≡ length now.offsets.now)
+    × SourcesZero now.sources.now now.depth
+    × (now.left + now.next ≡ now.base) × (now.level + now.base < now.n) × (now.u < now.n)
+    × (now.end ≤ length now.targets.now)
+    × (now.left ≡ unreached_count now.depth)
+    × OnlySources now.sources.now now.depth
+    × HasParents now.offsets.now now.targets.now now.depth
+    × AtMost (now.level + 1) now.depth
+    × ClosedBelow now.offsets.now now.targets.now now.depth now.level
+    × ((u' : ℕ) → u' < now.u → get_elem? now.depth u' ≡ Some now.level
+        → Closed now.offsets.now now.targets.now now.depth u' now.level)
+    × ((now.next ≡ 0) → NoneAt (now.level + 1) now.depth)
+    × (get_elem? now.depth now.u ≡ Some now.level)
+    × (now.e-initial ≤ now.e)
+    × ((e' w : ℕ) → now.e-initial ≤ e' → e' < now.e → get_elem? now.targets.now e' ≡ Some w
+        → (b : ℕ) × (get_elem? now.depth w ≡ Some b) × (b ≤ now.level + 1));
+  loop-e-measure = λ now. now.end - now.e;
+}
+
 -- The clustering count. Each loop keeps the sizes, the end of the run that it scans, and a bound
 -- on links: each neighbour j adds at most m = length targets.
 abbrev pub cluster_links {𝓁} : cluster_links-given {𝓁, _}
@@ -146,4 +205,10 @@ impl-Graph-3-analyse = record {
   loop-mark-measure = λ now. now.n - length now.mark;
   loop-v = λ now. now.v ≤ now.n;
   loop-v-measure = λ now. now.n - now.v;
+}
+
+-- As for targets_below.
+abbrev pub indices_below {𝓁} : indices_below-given {𝓁, _}
+indices_below = record {
+  loop-x = λ now. all_below now.n now.indices.now ≡ all_below now.n now.x-iterator;
 }

@@ -114,3 +114,31 @@ total_depth_within r (d ∷ rest) = cond (not (eqb d unreached) && leb d r) d 0 
 abbrev pub node_count_within : ℕ → List ℕ → ℕ
 node_count_within r [] = 0
 node_count_within r (d ∷ rest) = cond (not (eqb d unreached) && leb d r) 1 0 + node_count_within r rest
+
+-- F4: step depth from a set of sources (multi-source breadth-first search).
+
+-- Each source is a vertex: it is less than n.
+abbrev pub SourcesAreVertices : List ℕ → ℕ → Type 0
+SourcesAreVertices sources n = (i s : ℕ) → get_elem? sources i ≡ Some s → s < n
+
+-- Each source has depth 0.
+abbrev pub SourcesZero : List ℕ → List ℕ → Type 0
+SourcesZero sources depth = (i s : ℕ) → get_elem? sources i ≡ Some s → get_elem? depth s ≡ Some 0
+
+-- Each vertex with depth 0 is a source.
+abbrev pub OnlySources : List ℕ → List ℕ → Type 0
+OnlySources sources depth = (v : ℕ) → get_elem? depth v ≡ Some 0 → (i : ℕ) × (get_elem? sources i ≡ Some v)
+
+-- Each depth is 0 or unreached (before the search).
+abbrev pub ZeroOrUnreached : List ℕ → Type 0
+ZeroOrUnreached depth = (v a : ℕ) → get_elem? depth v ≡ Some a → (a ≡ 0) ⊎ (a ≡ unreached)
+
+-- A breadth-first labelling from a set of sources: IsBfsLabel, with the set in place of one source.
+abbrev pub IsMultiBfsLabel : List ℕ → List ℕ → List ℕ → List ℕ → Type 0
+IsMultiBfsLabel offsets targets sources depth =
+  SourcesZero sources depth
+  × OnlySources sources depth
+  × ((u w a : ℕ) → get_elem? depth u ≡ Some a → a < unreached → Edge offsets targets u w
+      → (b : ℕ) × (get_elem? depth w ≡ Some b) × (b ≤ a + 1))
+  × ((v a : ℕ) → get_elem? depth v ≡ Some (a + 1) → a + 1 < unreached
+      → (u : ℕ) × (get_elem? depth u ≡ Some a) × Edge offsets targets u v)

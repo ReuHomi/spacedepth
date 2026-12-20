@@ -28,6 +28,8 @@ All functions are `#[total]`: each one returns, and no input that meets its `req
 | `cluster_links` (dividend of C_i) | `is_csr`, fewer than 2^32 offsets and targets, `mark` has n values | `mark` keeps its length | — |
 | `totals_within` (radius r) | fewer than 2^32 depths | TD_r = `specs.total_depth_within`, k_r = `specs.node_count_within` | — |
 | `control` | `is_csr`, fewer than 2^32 offsets, v is a vertex | never NaN | — |
+| `depths_from` (F4) | `is_csr`, fewer than 2^32 offsets, every source a vertex | one depth for each vertex; `specs.IsMultiBfsLabel` (every source 0, only sources 0, edges and parents as in C2); each reached depth below the vertex count | source depth 1 in place of 0: fails |
+| `indices_below` | — | true exactly when each index < n | — |
 | `Graph` (type) | — | ghost fields: `is_csr offsets targets`, fewer than 2^32 offsets and targets; proved where each `Graph` is made | — |
 | `Graph::from_csr`, `Graph::from_edges` | — | `Some` only for a graph in CSR form; total, no panic | — |
 | `Graph::depths`, `measures`, `analyse` | — | total, no panic; the `requires` of the functions they call are proved from the ghost fields | — |
@@ -49,7 +51,8 @@ equal to the Python reference on MD, L, RA and RRA, and within 2.3e-16 (relative
 `spacedepth/proofs/Distance.antt` then proves, from these clauses, that the depths are the distances:
 `label_is_distance` says that the depth of a reached vertex is the length of a walk from the source
 and that no walk is shorter; `unreached_has_no_walk` says that a vertex with depth UNREACHED has no walk.
-So C2 is proved in one build. (`lemmas-standalone/` holds the first version of this lemma, for a
+So C2 is proved in one build. The same file proves the multi-source form for `depths_from`:
+`label_is_distance_from` and `unreached_has_no_walk_from` (the depth is the length of a shortest walk from the nearest source). (`lemmas-standalone/` holds the first version of this lemma, for a
 general edge relation. It is kept as a record.)
 
 `depths` also has these facts inside its proof: no index is out of bounds, no addition overflows,

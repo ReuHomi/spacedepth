@@ -1,8 +1,10 @@
-//! `spacedepth EDGES OUT_CSV`: the global step-depth measures of each vertex of a graph.
+//! `spacedepth_cli EDGES OUT_CSV [--sources A,B,...]`: the space syntax measures of each vertex of a graph.
 //!
 //! EDGES is text: the vertex count n, then one undirected edge `a b` per line, with 0 ≤ a, b < n.
 //! OUT_CSV gets `index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,
 //! connectivity,clustering_coefficient,control,controllability`.
+//! With `--sources`, a last column `step_depth` gives the step depth from the nearest of those
+//! vertices (empty if none reaches it).
 //! An empty cell means that the measure is not defined (docs/SPEC.md).
 //!
 //! Exit status (requirement N5): 0 for success, 2 for bad input, 1 for other errors.
@@ -99,15 +101,52 @@ fn main() -> u8 {
         return BAD_INPUT;
     };
 
-    let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability\n");
+    // The optional set of sources for step depth.
+    let mut sources: Option<Vec<usize>> = None;
+    if let Some(flag) = env::args().nth(3) {
+        let Some(list) = env::args().nth(4) else {
+            complain("usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]");
+            return BAD_INPUT;
+        };
+        if flag != "--sources" {
+            complain("usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]");
+            return BAD_INPUT;
+        }
+        let spaced: Vec<u8> = list.bytes().map(|b| if b == b',' { b' ' } else { b }).collect();
+        let Some(found) = numbers(&spaced) else {
+            complain("--sources takes vertex numbers separated by commas");
+            return BAD_INPUT;
+        };
+        sources = Some(found.iter().map(|&x| x as usize).collect());
+    }
+    let step = match &sources {
+        Some(list) => match graph.depths_from(list) {
+            Some(depth) => Some(depth),
+            None => {
+                complain("a source is not a vertex");
+                return BAD_INPUT;
+            }
+        },
+        None => None,
+    };
+
+    let mut text = String::from("index,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability");
+    text.push_str(if step.is_some() { ",step_depth\n" } else { "\n" });
     let rows = graph.analyse();
     for (v, m) in rows.iter().enumerate() {
         text.push_str(&format!(
-            "{},{},{},{},{},{},{},{},{},{},{},{}\n",
+            "{},{},{},{},{},{},{},{},{},{},{},{}",
             v, m.node_count, m.total_depth, cell(m.mean_depth), cell(m.mean_shortest_path),
             cell(m.relative_asymmetry), cell(m.real_relative_asymmetry), cell(m.integration_hh),
             m.connectivity, cell(m.clustering_coefficient), cell(m.control), cell(m.controllability)
         ));
+        if let Some(depth) = &step {
+            match depth.get(v) {
+                Some(&d) if d != spacedepth::UNREACHED => text.push_str(&format!(",{}", d)),
+                _ => text.push_str(","),
+            }
+        }
+        text.push_str("\n");
     }
 
     let temporary = format!("{}.tmp", output);
