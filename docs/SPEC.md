@@ -173,8 +173,29 @@ Note 9. spacedepth's shortest paths equal an independent Dijkstra in Python with
 Shortest-Path Distance" is larger by up to 0.4 % on gallery: its paths are not always the shortest. spacedepth follows the
 definition ("the shortest metric path").
 
+## 4.4 Angular analysis (M4, in part)
+
+Turner (2000, CASA Working Paper 23, section 5) defines the **angular separation** of two points as "the least change in
+absolute angle required to traverse from A to B", and the **total angular separation** of a point as
+`T_i = Σ_j A(p_ij)` over "all other points", of which it is "sensible to take the mean". On the visibility graph, a path
+is a chain of lines of sight; a turn from direction a to direction b costs `|b − a|` folded into [0°, 180°], with
+90° = 1 (Turner 2004, p. 26); the first line of sight is free. spacedepth gives two methods:
+
+| Option | Method | Cost | Result |
+|---|---|---|---|
+| `--angular-exact` | search over directed edges (where one stands, which way one faces) | about the number of cells × the sum of the squared connectivities: 1.4 × 10¹² steps on gallery | the least total turn, as defined |
+| `--angular` | each cell keeps only its best arrival and the direction of that arrival | about the cost of the metric analysis | a real path's turn, so never below the exact value |
+
+Columns: `angular_node_count` (k), `angular_total_depth` (T_i), `angular_mean_depth` (T_i / (k − 1)).
+
+Note 10. Measured difference of `--angular` from `--angular-exact` in the mean: on turns (all 656 cells) +0.01 % to +2.98 %,
+median +0.96 %, Spearman rank correlation 0.9999, the most integrated 10 % of the cells the same; on gallery (40 sampled
+cells) +0.18 % to +1.75 %, median +0.47 %. Times: turns 0.8 s against 230 s; gallery 29.5 s for `--angular`, about 2 hours
+estimated for `--angular-exact`. depthmapX's "Angular Mean Depth" divides by `k` and agrees with neither method on every
+cell; its algorithm is not documented. Merge links with angular analysis are not supported yet.
+
 Not yet: the mean shortest-path angle and depthmapX's "Penn distance" (the handbook gives no formula, and the angle
-depends on which of several shortest paths is taken), angular VGA, and isovist polygon measures.
+depends on which of several shortest paths is taken), and isovist polygon measures.
 
 ## 5. Contracts to prove
 

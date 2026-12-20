@@ -146,7 +146,7 @@ fn sources_argument(at: usize) -> Result<Option<Vec<usize>>, ()> {
 
 /// Writes the table of measures to `output`, through a temporary file.
 #[unconfined]
-fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::Point]>, sources: Option<Vec<usize>>, merged: Option<&(spacedepth::Graph, Vec<usize>)>, output: &str, geojson: Option<&str>, half: i64, metric: bool) -> u8 {
+fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::Point]>, sources: Option<Vec<usize>>, merged: Option<&(spacedepth::Graph, Vec<usize>)>, output: &str, geojson: Option<&str>, half: i64, metric: bool, angular: u8) -> u8 {
     // With merge links, global measures and step depth come from the merged graph, local ones from
     // the graph itself (Turner 2004, p. 31).
     let step = match &sources {
@@ -193,11 +193,18 @@ fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::P
     if step.is_some() {
         text.push_str(",step_depth");
     }
+    if angular > 0 {
+        text.push_str(",angular_node_count,angular_total_depth,angular_mean_depth");
+    }
     if metric {
         text.push_str(",metric_node_count,metric_mean_shortest_path_distance,metric_mean_straight_line_distance,point_first_moment,point_second_moment");
     }
     text.push_str("\n");
     let rows = graph.analyse();
+    let directed = match (angular > 0, positions) {
+        (true, Some(points)) => spacedepth_plan::Directed::new(graph, points),
+        _ => None,
+    };
     let weighted = match (metric, positions) {
         (true, Some(points)) => spacedepth_plan::Weighted::new(graph, points),
         _ => None,
@@ -230,6 +237,30 @@ fn write_table(graph: &spacedepth::Graph, positions: Option<&[spacedepth_plan::P
             match depth.get(v) {
                 Some(&d) if d != spacedepth::UNREACHED => text.push_str(&format!(",{}", d)),
                 _ => text.push_str(","),
+            }
+        }
+        if angular > 0 {
+            // Turner (2000), 5.4: the total angular separation; its mean over the other k − 1 points.
+            let found = match &directed {
+                Some(dg) => spacedepth_plan::angular_totals(dg, v, angular == 2),
+                None => None,
+            };
+            match found {
+                Some((k, total)) if k >= 2 && k < 4294967296 && total.is_finite() => {
+                    let others = (k - 1) as f64;
+                    if !others.is_finite() || others == 0.0 {
+                        text.push_str(&format!(",{},{},", k, total));
+                    } else {
+                        let mean = total / others;
+                        if mean.is_finite() {
+                            text.push_str(&format!(",{},{},{}", k, total, mean));
+                        } else {
+                            text.push_str(&format!(",{},{},", k, total));
+                        }
+                    }
+                }
+                Some((k, _)) => text.push_str(&format!(",{},,", k)),
+                None => text.push_str(",,,"),
             }
         }
         if metric {
@@ -315,7 +346,7 @@ fn geojson_text(table: &str, points: &[spacedepth_plan::Point], half: i64) -> St
     out
 }
 
-const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric]";
+const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]";
 
 /// The edge-list mode.
 #[unconfined]
@@ -345,7 +376,7 @@ fn run_edges(input: &str, output: &str) -> u8 {
         complain(USAGE);
         return BAD_INPUT;
     };
-    write_table(&graph, None, sources, None, output, None, 0, false)
+    write_table(&graph, None, sources, None, output, None, 0, false, 0)
 }
 
 /// The plan mode (M3).
@@ -400,6 +431,7 @@ fn run_plan() -> u8 {
     let mut links: Vec<(usize, usize)> = Vec::new();
     let mut geojson: Option<String> = None;
     let mut metric = false;
+    let mut angular: u8 = 0;
     let mut at = 7;
     while let Some(flag) = env::args().nth(at) {
         if flag == "--sources" {
@@ -408,6 +440,9 @@ fn run_plan() -> u8 {
                 return BAD_INPUT;
             };
             sources = found;
+        } else if flag == "--angular" || flag == "--angular-exact" {
+            angular = if flag == "--angular" { 1 } else { 2 };
+            at = at.saturating_sub(1);
         } else if flag == "--metric" {
             metric = true;
             at = at.saturating_sub(1);
@@ -471,8 +506,8 @@ fn run_plan() -> u8 {
         }
         at = at.saturating_add(2);
     }
-    if metric && links.len() > 0 {
-        complain("--metric with --merge is not supported yet");
+    if (metric || angular > 0) && links.len() > 0 {
+        complain("--metric and --angular with --merge are not supported yet");
         return BAD_INPUT;
     }
     let merged = if links.len() > 0 {
@@ -486,7 +521,7 @@ fn run_plan() -> u8 {
     } else {
         None
     };
-    write_table(&graph, Some(&points), sources, merged.as_ref(), &output, geojson.as_deref(), spacing / 2, metric)
+    write_table(&graph, Some(&points), sources, merged.as_ref(), &output, geojson.as_deref(), spacing / 2, metric, angular)
 }
 
 #[unconfined]
