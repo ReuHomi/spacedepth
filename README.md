@@ -200,7 +200,9 @@ Rattle was also interesting in itself, which is the other reason for this projec
 
 spacedepth is written from the papers, not from the code of other space syntax software.
 depthmapX is used only as a black box: its command line makes the graph and the reference values, and the comparison
-uses only its CSV exports. No depthmapX source code is read or copied.
+uses only its CSV exports. No depthmapX source code is read or copied. The only depthmapX files read are its README,
+`docs/commandline.md`, its CMake files (to build it) and its regression-test configurations (for the test plans' grid
+sizes and fill points).
 
 ## Agreement with depthmapX
 
