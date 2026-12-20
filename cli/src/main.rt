@@ -346,7 +346,7 @@ fn geojson_text(table: &str, points: &[spacedepth_plan::Point], half: i64) -> St
     out
 }
 
-const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]\n       spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--radius R] [--geojson OUT_GEOJSON]";
+const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]\n       spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--radius R] [--geojson OUT_GEOJSON]\n       spacedepth_cli axial-drawn AXIAL_DXF OUT_CSV [--radius R] [--geojson OUT_GEOJSON]";
 
 /// The edge-list mode.
 #[unconfined]
@@ -526,15 +526,19 @@ fn run_plan() -> u8 {
 
 /// The axial mode (M5): the all-line map of the open space around the seed, and the measures of its lines.
 #[unconfined]
-fn run_axial() -> u8 {
-    let (Some(path), Some(sx), Some(sy), Some(output)) =
-        (env::args().nth(2), env::args().nth(3), env::args().nth(4), env::args().nth(5)) else {
+fn run_axial(drawn: bool) -> u8 {
+    let arguments = if drawn {
+        (env::args().nth(2), Some(String::new()), Some(String::new()), env::args().nth(3))
+    } else {
+        (env::args().nth(2), env::args().nth(3), env::args().nth(4), env::args().nth(5))
+    };
+    let (Some(path), Some(sx), Some(sy), Some(output)) = arguments else {
         complain(USAGE);
         return BAD_INPUT;
     };
     let mut radius: u32 = 3;
     let mut geojson: Option<String> = None;
-    let mut at = 6;
+    let mut at = if drawn { 4 } else { 6 };
     while let Some(flag) = env::args().nth(at) {
         let Some(value) = env::args().nth(at.saturating_add(1)) else {
             complain(USAGE);
@@ -569,30 +573,44 @@ fn run_axial() -> u8 {
     if drawing.other_entities > 0 {
         complain(&format!("note: {} entities that are not lines or polylines were not read", drawing.other_entities));
     }
-    let (Some(x), Some(y)) = (spacedepth_plan::nano(sx.as_bytes()), spacedepth_plan::nano(sy.as_bytes())) else {
-        complain("SEED_X and SEED_Y must be decimal numbers");
-        return BAD_INPUT;
+    let mut ends: Vec<((i64, i64), (i64, i64))> = Vec::new();
+    let edges = if drawn {
+        for w in &drawing.walls {
+            ends.push(((w.a.x(), w.a.y()), (w.b.x(), w.b.y())));
+        }
+        match spacedepth_plan::axial::drawn_lines(&drawing.walls) {
+            Some(e) => e,
+            None => {
+                complain("the axial map has too many lines");
+                return BAD_INPUT;
+            }
+        }
+    } else {
+        let (Some(x), Some(y)) = (spacedepth_plan::nano(sx.as_bytes()), spacedepth_plan::nano(sy.as_bytes())) else {
+            complain("SEED_X and SEED_Y must be decimal numbers");
+            return BAD_INPUT;
+        };
+        let Some(seed) = spacedepth_plan::Point::new(x, y) else {
+            complain("the seed point is out of range");
+            return BAD_INPUT;
+        };
+        let Some(map) = spacedepth_plan::axial::all_lines(&drawing.walls, seed) else {
+            complain("no all-line map: the seed must be in open space that a closed boundary encloses, with a corner in sight");
+            return BAD_INPUT;
+        };
+        for &line in &map.lines {
+            let Some(e) = map.plan.ends(line) else {
+                complain("internal error: a line has no ends");
+                return FAILED;
+            };
+            ends.push(e);
+        }
+        map.edges
     };
-    let Some(seed) = spacedepth_plan::Point::new(x, y) else {
-        complain("the seed point is out of range");
-        return BAD_INPUT;
-    };
-    let Some(map) = spacedepth_plan::axial::all_lines(&drawing.walls, seed) else {
-        complain("no all-line map: the seed must be in open space that a closed boundary encloses, with a corner in sight");
-        return BAD_INPUT;
-    };
-    let Some(graph) = spacedepth::Graph::from_edges(map.lines.len(), &map.edges) else {
+    let Some(graph) = spacedepth::Graph::from_edges(ends.len(), &edges) else {
         complain("the axial graph is too large");
         return BAD_INPUT;
     };
-    let mut ends: Vec<((i64, i64), (i64, i64))> = Vec::new();
-    for &line in &map.lines {
-        let Some(e) = map.plan.ends(line) else {
-            complain("internal error: a line has no ends");
-            return FAILED;
-        };
-        ends.push(e);
-    }
     let mut text = String::from("index,x1,y1,x2,y2,line_length,node_count,total_depth,mean_depth,mean_shortest_path,ra,rra,integration_hh,connectivity,clustering_coefficient,control,controllability");
     text.push_str(&format!(",node_count_r{r},total_depth_r{r},mean_depth_r{r},ra_r{r},rra_r{r},integration_hh_r{r}\n", r = radius));
     let rows = graph.analyse();
@@ -669,8 +687,8 @@ fn main() -> u8 {
     if first == "plan" {
         return run_plan();
     }
-    if first == "axial" {
-        return run_axial();
+    if first == "axial" || first == "axial-drawn" {
+        return run_axial(first == "axial-drawn");
     }
     let Some(output) = env::args().nth(2) else {
         complain(USAGE);

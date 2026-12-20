@@ -757,3 +757,26 @@ pub fn all_lines(drawn: &[Wall], seed: Point) -> Option<AllLines> {
     }
     Some(AllLines { plan, lines, edges })
 }
+
+/// A hand-drawn axial map (Turner 2004, p. 21): each line of the drawing is an axial line, and two
+/// lines that meet (touching counts) are joined. Returns the edges of the axial graph, or None if
+/// there are too many lines.
+pub fn drawn_lines(drawn: &[Wall]) -> Option<Vec<u32>> {
+    if drawn.len() >= 4294967295 {
+        return None;
+    }
+    let mut edges: Vec<u32> = Vec::new();
+    let mut i = 0;
+    while i < drawn.len() {
+        let mut j = i + 1;
+        while j < drawn.len() {
+            if super::meets(drawn[i].a, drawn[i].b, drawn[j].a, drawn[j].b) {
+                edges.push(i as u32);
+                edges.push(j as u32);
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    Some(edges)
+}
