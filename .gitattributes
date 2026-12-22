@@ -4,3 +4,5 @@
 # The Python reference is an executable form of docs/SPEC.md, and tools/ holds helper scripts.
 reference/** linguist-documentation
 tools/** linguist-detectable=false
+# The tests compare these files byte for byte.
+tests/** -text

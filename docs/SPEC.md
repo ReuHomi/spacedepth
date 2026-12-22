@@ -1,12 +1,12 @@
-# spacedepth: specification of the first core (v0.1)
+# spacedepth: specification (v0.5.1)
 
 This document uses ASD-STE100 Simplified Technical English where possible.
 
 ## 1. Purpose
 
-spacedepth calculates step-depth measures on a visibility graph.
+spacedepth calculates the measures of space syntax on a visibility graph and on an axial map.
 The measures come from published space syntax papers (section 6).
-The code is written in Rattle. Rattle proves the contracts of the code.
+The code is written in Rattle. Rattle proves the contracts of the core (section 5).
 
 spacedepth is a clean-room implementation:
 
@@ -14,23 +14,17 @@ spacedepth is a clean-room implementation:
 - Use only the papers in section 6 to define the measures.
 - Use depthmapX only as a black box. Compare its output files with the output of spacedepth.
 
-## 2. Scope of v0.1
+## 2. Scope
 
 Included:
 
-1. Read a visibility graph as a list of vertices and undirected edges.
-2. For each vertex, calculate the step depth to all other vertices (breadth-first search).
-3. For each vertex, calculate the measures in section 4.
-4. Write one CSV row for each vertex.
+1. A visibility graph from a list of edges (section 3), or from a DXF plan (section 4.2).
+2. The global, local and radius-limited measures of each vertex, and step depth from a set of vertices (section 4).
+3. Merge links (section 4.2), metric analysis (section 4.3) and angular analysis (section 4.4).
+4. Axial analysis: the all-line map, the fewest-line map, hand-drawn axial maps, and choice (section 4.5).
+5. CSV and GeoJSON output.
 
-Not included (not in v0.1):
-
-- DXF import, grids, and the visibility calculation (floating-point geometry).
-- `.graph` files of depthmapX.
-- Isovists, axial maps, segment maps, agents, scripts, GUI.
-- Local measures (clustering coefficient, control, controllability).
-- Metric and angular VGA.
-- Merge links (the LINK mode of depthmapX) in the edge-list mode. The depthmapX connection export does not include them. The plan mode reads them (section 4.2).
+Not included: `.graph` files of depthmapX, isovist polygons, segment maps, agents, scripts and a GUI.
 
 ## 3. Input
 
@@ -43,7 +37,8 @@ Rules:
 
 - If an index is out of range, the program stops with an error message and exit code 2. The program does not write an output file.
 - If a line has a syntax error, the program stops with an error message and exit code 2.
-- Self-loops (`a = b`) and duplicate edges are permitted. They do not change the depths.
+- Self-loops (`a = b`) and duplicate edges are permitted, and add nothing. The edges are a set, and `N_i` does not hold `v_i`
+  (Turner et al. 2001, p. 109). Before v0.5.1 they changed the local measures (note 16).
 
 A converter script (`tools/`) changes the depthmapX connection export into this format.
 
@@ -66,7 +61,7 @@ For a vertex `v`:
 | Real relative asymmetry `RRA` | `RA / D_k` | `k ≥ 3` | Teklenburg et al. (1993), equation (7) |
 | Integration `[HH]` | `1 / RRA` | `k ≥ 3` and `RA > 0` | see note 2 |
 | Neighbourhood size `k_i` (connectivity) | `|N_i|`, `N_i = {v_j : e_ij ∈ E}` (not `v_i` itself) | always | Turner et al. (2001), page 109 |
-| Control `ctrl_i` | `Σ_{v_j ∈ N_i} 1 / k_j` | `k_i ≥ 1` | Hillier and Hanson (1984), as Turner (2004), p. 16, describes it (see note 4) |
+| Control `ctrl_i` | `Σ_{v_j ∈ N_i} 1 / k_j` (0 for no neighbour: the empty sum) | always | Hillier and Hanson (1984), as Turner (2004), p. 16, describes it (see note 4) |
 | Step depth from a set `S` | `d(S, u) = min_{s ∈ S} d(s, u)`; unreached if no source reaches `u` | always | Turner (2004), section 3, p. 12 (see note 6) |
 | Radius-limited `TD_r`, `k_r` | `TD` and `k` over the reached vertices with `d(v, u) ≤ r` | always | Turner (2004), p. 15 |
 | Controllability `ctrlb_i` | `|{u : 1 ≤ d(v_i, u) ≤ 2}| / k_i` | `k_i ≥ 1` | Turner (2004), p. 16 (see note 5) |
@@ -102,6 +97,11 @@ steps from the selection. The handbook does not write a formula; spacedepth read
 selected point. depthmapX ("Visual Step Depth", mode STEPDEPTH) agrees with this reading on every cell of the gallery
 plan, from three points.
 
+Note 16. Version 0.5.1 corrects these faults of v0.5. For all other input the output is the same, byte for byte (`tests/`):
+repeated edges and self-loops in an edge list; a seed point near a wall, which could start the fill on the other side
+(section 4.2, rule 3); walls that cross away from their ends (section 4.5, rule 1); mirrored polylines, layout sheets,
+polylines with no SEQEND and cut-off files (section 4.2, rule 1); and an axial seed outside the plan, which gave an empty table.
+
 If a condition is not true, the output cell is empty. The program must not divide by zero.
 
 ### 4.1 Exact part and float part
@@ -123,14 +123,25 @@ For the float layer, Rattle proves only that no value is NaN.
 The crate `spacedepth_plan` makes the visibility graph from a DXF plan, as Turner (2004, pp. 9–10) describes it:
 
 1. **Walls.** The LINE, LWPOLYLINE and POLYLINE (with VERTEX) entities of the ENTITIES section are the walls. Other
-   entities are counted and reported, not read. Coordinates are read exactly as integers in nano-units (10⁻⁹ of a
+   entities are counted and reported, not read. These rules apply to the DXF details:
+   - A line or polyline on a layout sheet (paper space, group 67) is not a wall. It is reported.
+   - A polyline with the extrusion direction (0, 0, −1) is mirrored: its x changes sign (the arbitrary axis algorithm of the
+     DXF reference). A polyline with another direction than (0, 0, ±1), or a mesh, is reported and not read.
+   - An arc in a polyline (a bulge, group 42) is read as the straight line between its ends, and reported. The handbook says
+     that curves "are only approximated within Depthmap" (Turner 2004); depthmapX 0.10.0 reads a bulge in the same way.
+   - A polyline with no SEQEND ends at the next entity. If the ENTITIES section has no ENDSEC, the file is cut off: this is an error.
+
+   Coordinates are read exactly as integers in nano-units (10⁻⁹ of a
    drawing unit); a decimal with more than 9 places is rounded half away from zero. The magnitude of a coordinate must
    be below 2⁶² nano-units.
 2. **Grid.** The centre of cell (i, j) is (i·g, j·g) for the grid spacing g. "Visibility is always assessed from the very
    centre of the grid square" (Turner 2004, p. 9). That the centres are at whole multiples of g is read from depthmapX's
    output (see note 7).
 3. **Fill.** From the cell nearest to the seed point, "one grid square at a time, vertically, horizontally or
-   diagonally", to each cell whose centre the current centre can see (Turner 2004, p. 9).
+   diagonally", to each cell whose centre the current centre can see (Turner 2004, p. 9). If a wall is between the seed and
+   the centre of that cell, the fill starts at the nearest centre that the seed sees among the 8 cells around it; if there is
+   none, this is an error. (depthmapX starts at the nearest cell, also behind a wall.) If the fill goes to the edge of the
+   grid, outside the plan, spacedepth reports it.
 4. **Graph.** An edge between each two filled cells whose centres see each other: the graph "connect[s] each point
    location to every other point location that it can currently see" (Turner 2004, p. 10).
 5. **Sight.** p sees q if no wall meets the closed segment pq. A wall that only touches the segment, at an end or along
@@ -150,7 +161,7 @@ rect1x1 goes out through its walls. With merge links, the global measures equal 
 of `gallery_connected.graph`, and with those two plus the two of `gallery_connected_merge_links.txt` (depthmapX's own
 regression case).
 
-## 4.3 Metric analysis and point moments (M4, in part)
+## 4.3 Metric analysis and point moments
 
 With `--metric`, the plan mode adds these columns (Turner 2004, pp. 10–11, 13–14 and 18). All lengths are exact
 integers in nano-units, printed as exact decimals; each edge length is rounded once to the nearest nano-unit.
@@ -173,7 +184,7 @@ Note 9. spacedepth's shortest paths equal an independent Dijkstra in Python with
 Shortest-Path Distance" is larger by up to 0.4 % on gallery: its paths are not always the shortest. spacedepth follows the
 definition ("the shortest metric path").
 
-## 4.4 Angular analysis (M4, in part)
+## 4.4 Angular analysis
 
 Turner (2000, CASA Working Paper 23, section 5) defines the **angular separation** of two points as "the least change in
 absolute angle required to traverse from A to B", and the **total angular separation** of a point as
@@ -197,7 +208,7 @@ cell; its algorithm is not documented. Merge links with angular analysis are not
 Not yet: the mean shortest-path angle and depthmapX's "Penn distance" (the handbook gives no formula, and the angle
 depends on which of several shortest paths is taken), and isovist polygon measures.
 
-## 4.5 Axial analysis (M5, in part)
+## 4.5 Axial analysis
 
 `spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--radius R] [--geojson OUT]` makes the **all-line map** of the
 open space around the seed and analyses it. Turner, Penn and Hillier (2005, section 2.2) state the rule of Penn et al. (1997):
@@ -209,8 +220,9 @@ both vertices". The handbook (Turner 2004, p. 23) adds that the user clicks "in 
 
 spacedepth applies the rule with exact integer geometry:
 
-1. **Walls.** Each wall is split at each wall end that lies inside it. Overlapping pieces are kept once. A piece with an end
-   that no other piece touches (a loose end) is taken away, again and again until there is none.
+1. **Walls.** Each wall is split at each wall end that lies inside it, and where another wall crosses it. Overlapping pieces
+   are kept once. A piece with an end that no other piece touches (a loose end) is taken away, again and again until there is
+   none; the number of these pieces is reported.
 2. **Corners and wedges.** At each corner, the walls divide the plane into wedges. A wedge of less than 180° is a convex
    corner of the open space; a line can pass a corner only if all its walls are on one side of the line.
 3. **Corners in the space.** From the seed, spacedepth finds the corners that it sees, then the corners that they see,
@@ -231,6 +243,12 @@ same 97, on turns (seed 0.4, 0.25) the same 9; each line's ends agree within 10�
 count, total depth, mean depth, RA, RRA, Integration [HH] and control, global and at radius 3, agree within 10⁻⁷
 (depthmapX writes 8 digits). With a 180° wedge taken as convex, gallery gives 31 more lines than depthmapX; without
 the removal of loose ends, 6 more.
+
+Note 17. A crossing of two walls is a corner of the space, so the map does not depend on how the plan is drawn: a plus-shaped
+block gives the same 16 lines as one outline and as two rectangles that overlap, as in depthmapX (`tests/`). A crossing is
+kept exactly if its coordinates are whole nano-units (always so for horizontal and vertical walls with such coordinates).
+Otherwise it is rounded to the nearest nano-unit; the walls there keep their drawn directions, and a pair of corners along one
+drawn wall gives no line. A line that goes exactly through a rounded corner on its way can still be treated as passing beside it.
 
 Note 12. The handbook says that for an open plan "Depthmap puts a margin around the system — a horizontal margin of 25% of the
 original width and vertical margin of 25% of the original height is added". On a small open test plan, depthmapX 0.10.0 made
@@ -304,7 +322,7 @@ Turner (2007), which is a measure of segment maps (M6).
 | C4 | Each division has a non-zero divisor. Cells for which the condition in section 4 is false are empty. |
 | C5 | An input with an out-of-range index or a syntax error gives an error. It does not give a partial output. |
 
-C2 is the most difficult claim. If C2 is not proved in v0.1, the README must say so.
+The state of each claim is in [VERIFICATION.md](VERIFICATION.md).
 
 ## 6. Sources
 
@@ -324,5 +342,5 @@ Sources that these papers cite, not read directly:
 Status of the formulas:
 
 - All formulas in section 4 are checked against the two primary sources (2026-12-19).
-- The TU/e copy of Teklenburg et al. (1993) does not contain pages 354–355. These pages define the integration score `I` (equation 14), which depthmapX shows as "Visual Integration [Tekl]". Thus `I` is not in v0.1.
+- The TU/e copy of Teklenburg et al. (1993) does not contain pages 354–355. These pages define the integration score `I` (equation 14), which depthmapX shows as "Visual Integration [Tekl]". Thus `I` is not in spacedepth.
 - Test result (2026-12-19): the Python reference (`reference/spacedepth_ref.py`) agrees with depthmapX 0.10.0 on `testdata/gallery.dxf` (grid 0.04, no links, 4332 vertices). Node count: equal. Mean depth and Integration [HH]: maximum relative error 7e-8. depthmapX stores these values as 32-bit floats.

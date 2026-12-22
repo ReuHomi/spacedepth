@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.spacedepth.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, depths_from-given, cluster_links-given, totals_within-given, control-given, impl-Graph-2-from_edges-given, impl-Graph-3-analyse-given, indices_below-given
+from Rattle.spacedepth.crate.given use totals-given, targets_below-given, offsets_chain-given, depths-given, depths_from-given, cluster_links-given, totals_within-given, control-given, impl-Graph-2-from_edges-given, is_simple-given, simplified-given, impl-Graph-3-analyse-given, indices_below-given
 from Rattle.spacedepth.specs use total_depth, node_count, total_depth_within, node_count_within, all_below, chain, is_csr, unreached_count, OnlySource, HasParents, AtMost, NoneAt, Closed, ClosedBelow,
     SourcesZero, OnlySources, ZeroOrUnreached
 from native.List use get_elem?
@@ -211,4 +211,23 @@ impl-Graph-3-analyse = record {
 abbrev pub indices_below {𝓁} : indices_below-given {𝓁, _}
 indices_below = record {
   loop-x = λ now. all_below now.n now.indices.now ≡ all_below now.n now.x-iterator;
+}
+
+-- is_simple and simplified: the outer loop counts the vertices; `get` checks each index at run time.
+abbrev pub is_simple {𝓁} : is_simple-given {𝓁, _}
+is_simple = record {
+  loop-seen = λ now. length now.seen ≤ now.n;
+  loop-seen-measure = λ now. now.n - length now.seen;
+  loop-u = λ now. now.u ≤ now.n;
+  loop-u-measure = λ now. now.n - now.u;
+  loop-w = λ now. now.u < now.n;
+}
+
+abbrev pub simplified {𝓁} : simplified-given {𝓁, _}
+simplified = record {
+  loop-seen = λ now. length now.seen ≤ now.n;
+  loop-seen-measure = λ now. now.n - length now.seen;
+  loop-u = λ now. now.u ≤ now.n;
+  loop-u-measure = λ now. now.n - now.u;
+  loop-w = λ now. now.u < now.n;
 }

@@ -305,6 +305,59 @@ pub fn integration_hh(td: u64, k: u64) -> Option<f64>
     Some(dk / ra)
 }
 
+/// Is each edge kept once at each end, with no edge from a vertex to itself? None if the arrays are
+/// not in CSR form.
+fn is_simple(offsets: &[usize], targets: &[u32]) -> Option<bool> {
+    let n = offsets.len().checked_sub(1)?;
+    // seen[w] is u + 1 for the last vertex u that has w as a neighbour, and 0 before the first.
+    let mut seen: Vec<usize> = Vec::new();
+    while seen.len() < n {
+        seen.push(0);
+    }
+    let mut u = 0;
+    while u < n {
+        let lo = *offsets.get(u)?;
+        let hi = *offsets.get(u + 1)?;
+        for &w in targets.get(lo..hi)? {
+            let last = seen.get_mut(w as usize)?;
+            if w as usize == u || *last == u + 1 {
+                return Some(false);
+            }
+            *last = u + 1;
+        }
+        u += 1;
+    }
+    Some(true)
+}
+
+/// The graph without repeated edges and without edges from a vertex to itself. The neighbours that
+/// are left keep their order. None if the arrays are not in CSR form.
+fn simplified(offsets: &[usize], targets: &[u32]) -> Option<(Vec<usize>, Vec<u32>)> {
+    let n = offsets.len().checked_sub(1)?;
+    let mut seen: Vec<usize> = Vec::new();
+    while seen.len() < n {
+        seen.push(0);
+    }
+    let mut new_offsets: Vec<usize> = Vec::new();
+    let mut new_targets: Vec<u32> = Vec::new();
+    new_offsets.push(0);
+    let mut u = 0;
+    while u < n {
+        let lo = *offsets.get(u)?;
+        let hi = *offsets.get(u + 1)?;
+        for &w in targets.get(lo..hi)? {
+            let last = seen.get_mut(w as usize)?;
+            if w as usize != u && *last != u + 1 {
+                *last = u + 1;
+                new_targets.push(w);
+            }
+        }
+        new_offsets.push(new_targets.len());
+        u += 1;
+    }
+    Some((new_offsets, new_targets))
+}
+
 /// The number of lines of sight among the neighbours of v, counted as ordered pairs (j, k):
 /// the dividend of the clustering coefficient of Turner et al. (2001), p. 110.
 /// `mark` must hold n values that are all false; it is all false again on return.
@@ -409,7 +462,8 @@ pub struct Graph {
 
 impl Graph {
     /// Makes a graph from CSR arrays. None if they are not in CSR form, or if there are 2^32 or more
-    /// offsets or targets.
+    /// offsets or targets. The arrays must not repeat an edge or join a vertex to itself: this is not
+    /// checked, and it changes the local measures (`from_edges` takes such edges out).
     pub fn from_csr(offsets: Vec<usize>, targets: Vec<u32>) -> Option<Graph>
         ensures { (g : types.Graph) → result ≡ Some g → specs.is_csr offsets targets ≡ true }
     {
@@ -438,7 +492,8 @@ impl Graph {
 
 impl Graph {
     /// Makes a graph with n vertices from undirected edges: `edges` holds a b for each edge.
-    /// Each undirected edge gives two directed edges, (a, b) and (b, a).
+    /// Each undirected edge gives two directed edges, (a, b) and (b, a). The edges are a set, as in
+    /// Turner et al. (2001): an edge that is given again, or that joins a vertex to itself, adds nothing.
     /// None if `edges` has an odd length, if an index is not below n, or if the graph is too large.
     pub fn from_edges(n: usize, edges: &[u32]) -> Option<Graph> {
         if n >= 4294967295 || edges.len() % 2 != 0 {
@@ -498,7 +553,12 @@ impl Graph {
             next[b] = q + 1;
             j += 1;
         }
-        Graph::from_csr(offsets, targets)
+        if is_simple(&offsets, &targets)? {
+            Graph::from_csr(offsets, targets)
+        } else {
+            let (new_offsets, new_targets) = simplified(&offsets, &targets)?;
+            Graph::from_csr(new_offsets, new_targets)
+        }
     }
 }
 

@@ -1,26 +1,24 @@
 # spacedepth
 
-*Verified space syntax depth analysis, written in [Rattle](https://github.com/anthropics/rattle).*
+*Space syntax analysis with a proved core, written in [Rattle](https://github.com/anthropics/rattle).*
+
+spacedepth reads a floor plan (DXF) and measures its space: how deep or shallow each place is, seen from all the other places,
+how much each place sees, and how far away the others are in steps, in metres and in turns. It does visibility graph analysis
+(VGA) and axial analysis, and writes CSV and GeoJSON.
+
+- **From the papers.** Each formula comes from a published paper that was read for this project, and
+  [docs/SPEC.md](docs/SPEC.md) gives its source.
+- **Proved, not only tested.** The compiler proves that the core returns what the definitions say (step depth is the
+  shortest-path distance; total depth, mean depth and $RA$ are exact fractions) and that no code overflows or reads out of bounds.
+- **Checked against depthmapX.** The cells, the lines and the measures agree with depthmapX 0.10.0 on its own test plans, and each
+  difference is on purpose and explained.
 
 > [!NOTE]
-> This is a personal project. It is not affiliated with Anthropic or with the depthmapX project.
-> Rattle is a research preview that is not maintained and is not for production use, so spacedepth is an experiment too.
+> This is a personal project. It is not affiliated with Anthropic or with the depthmapX project. Rattle is a research preview
+> that is not maintained and is not for production use, so spacedepth is an experiment too.
 
-spacedepth does visibility graph analysis (VGA) in space syntax, from a DXF plan to a map of values:
-how deep or shallow each place in a building is, seen from all the other places, how much each place sees and
-controls, and how far away it is in metres and in turns.
-The core is written in Rattle, and its contracts are proved by the compiler, not only tested.
-
-- [What it does](#what-it-does)
-- [How it is used](#how-it-is-used)
-- [Where it can be useful](#where-it-can-be-useful)
-- [The measures](#the-measures)
-- [What the papers say](#what-the-papers-say)
-- [A worked example](#a-worked-example)
-- [Why Rattle](#why-rattle)
-- [Agreement with depthmapX](#agreement-with-depthmapx)
-- [Status](#status)
-- [한국어 메모](#한국어-메모)
+[Quick start](#quick-start) · [What it does](#what-it-does) · [The measures](#the-measures) · [Agreement with depthmapX](#agreement-with-depthmapx) ·
+[What is proved](#what-is-proved) · [Limits](#limits) · [Building](#building-from-source) · [Library](#using-the-library) · [한국어](#한국어)
 
 ![Integration [HH] on the example plan, made by spacedepth from the DXF alone](docs/floor_vga.svg)
 
@@ -33,67 +31,67 @@ corridor, near the doors); dark cells are the most segregated (the far corners o
 *Axial analysis of the same plan: the fewest-line map (13 of the 131 lines of the all-line map), coloured by Integration [HH].
 depthmapX 0.10.0 gives the same cells, the same all-line map and the same values on this plan.*
 
+## Quick start
+
+Download `spacedepth-v0.5.1-linux-x86_64.tar.gz` from [Releases](https://github.com/ReuHomi/spacedepth/releases). The program is one static file:
+it needs nothing else on x86-64 Linux. On Windows, use it in [WSL2](https://learn.microsoft.com/windows/wsl/install).
+
+```sh
+tar xzf spacedepth-v0.5.1-linux-x86_64.tar.gz && cd spacedepth-v0.5.1-linux-x86_64
+
+# Visibility graph analysis: plan, grid spacing, a point in the open space, output
+./spacedepth_cli plan examples/floor.dxf 0.25 10 6 cells.csv --geojson cells.geojson
+
+# Axial analysis: plan, a point in the open space, output
+./spacedepth_cli axial examples/floor.dxf 10 6 lines.csv --fewest --geojson lines.geojson
+```
+
+Open the GeoJSON files in QGIS, or draw a map like the ones above with
+`python3 tools/svg_map.py cells.geojson examples/floor.dxf integration_hh cells.svg`.
+Integration [HH] shows the places that are easy to reach and see from everywhere; mean depth shows how many changes of view a place needs.
+
 ## What it does
 
-**Input.** One of two:
+| Command | Input | One output row for each |
+|---|---|---|
+| `spacedepth_cli plan PLAN.dxf GRID X Y OUT.csv` | a plan, a grid spacing, a seed point | grid cell that the seed's space holds |
+| `spacedepth_cli axial PLAN.dxf X Y OUT.csv` | a closed plan, a seed point | line of the all-line map |
+| `spacedepth_cli axial-drawn MAP.dxf OUT.csv` | a hand-drawn axial map | line of the drawing |
+| `spacedepth_cli EDGES.txt OUT.csv` | the vertex count, then one edge `a b` on each line | vertex |
 
-- **A DXF plan** (`plan` mode): the walls, a grid spacing and a point in the open space. spacedepth lays the grid,
-  fills the open space from the point and joins each pair of cells that can see each other (section 4.2 of [SPEC.md](docs/SPEC.md)).
-- **A visibility graph** that you already have: the vertex count on the first line, then one edge `a b` on each line.
+| Option | Commands | Meaning |
+|---|---|---|
+| `--sources A,B,...` | `plan`, edges | add the step depth from the nearest of these vertices (numbers in the column `index`) |
+| `--metric` | `plan` | add shortest metric paths, straight-line distances and point moments (not with `--merge`) |
+| `--angular`, `--angular-exact` | `plan` | add the least total turn: a fast approximation, or exactly as defined (slow) (not with `--merge`) |
+| `--merge LINKS.txt` | `plan` | merge pairs of cells, for example stairs between floors: lines of `x1 y1 x2 y2` |
+| `--fewest` | `axial` | reduce the all-line map to the fewest-line map |
+| `--radius R` | `axial`, `axial-drawn` | the radius of the local columns (default 3) |
+| `--geojson OUT` | all but edges | also write the cells or lines with their measures, for QGIS |
 
-**Output.** One CSV row for each cell (in plan mode, first the cell centre `x`, `y`):
+**Columns**
 
 | Column | Meaning |
 |---|---|
-| `node_count` | $k$: the cells that this cell can reach, itself included |
-| `total_depth` | $TD$: the sum of the step depths to those cells |
-| `mean_depth` | $MD$: total depth over $k - 1$ (Hillier and Hanson) |
-| `mean_shortest_path` | $L$: total depth over $k$ (Turner et al.) |
-| `ra` | Relative asymmetry |
-| `rra` | Real relative asymmetry |
-| `integration_hh` | Integration [HH], $1 / RRA$ |
-| `connectivity` | $k_i$: the cells that this cell sees (neighbourhood size) |
-| `clustering_coefficient` | $C_i$: how many of those cells also see each other |
-| `control`, `controllability` | Local measures of how much a cell dominates its neighbours |
-| `step_depth` | With `--sources`: the step depth from the nearest selected cell |
-| `metric_…`, `point_…_moment` | With `--metric`: shortest metric paths, straight-line distance, point moments |
-| `angular_…` | With `--angular` or `--angular-exact`: the least total turn to the other cells |
+| `x`, `y`; `x1`…`y2`, `line_length` | the cell centre; the ends and the length of the axial line |
+| `node_count` | $k$: the vertices that this one can reach, itself included |
+| `total_depth`, `mean_depth` | $TD$, and $MD = TD/(k-1)$ (Hillier and Hanson) |
+| `mean_shortest_path` | $L = TD/k$ (Turner et al.) |
+| `ra`, `rra`, `integration_hh` | relative asymmetry, real relative asymmetry, and Integration [HH] $= 1/RRA$ |
+| `connectivity` | $k_i$: the vertices that this one sees or meets |
+| `clustering_coefficient` | $C_i$: the share of pairs of those that also see each other |
+| `control`, `controllability` | local measures of how much a place dominates its neighbours |
+| `choice`, `choice_norm` | axial: how often the line lies on the shortest journeys between two others |
+| `…_rR` | axial: the same measures within radius R |
+| `step_depth`, `metric_…`, `point_…`, `angular_…` | see the options |
 
-A cell where a measure is not defined (for example, integration where $RA = 0$) gets an empty value, never a division by zero.
+A measure that is not defined for a vertex (for example, integration where $RA = 0$) is an empty cell. The exit status is 0 for success, 2 for bad
+input and 1 for other errors. Notes on the drawing (entities that were not read, a fill that leaves the plan) go to the standard error output.
 
-**Guarantees, once the proofs are complete** (see [Status](#status) for what is proved now):
-
-- Each depth is the shortest-path distance in the graph.
-- Total depth, node count, mean depth, $L$ and $RA$ are exact fractions, equal to their definitions.
-- No division by zero, no integer overflow, no out-of-bounds access, no panic, and every function stops.
-- A malformed input file gives an error and no partial output (tested, not proved: the parsing code has no contract).
-
-**Not there yet.** Teklenburg's integration score and entropy (their primary sources were not read), isovist polygon
-measures, segment maps, agents, and a GUI. The project stops at v0.5: visibility graph analysis and axial analysis.
-
-## How it is used
-
-A typical run, from a plan to a map of values:
-
-1. **Draw or export the plan** as a DXF file: walls and other things that block the view.
-2. **Choose a grid and a seed point.** For example, one cell every 0.5 m, and a point in the open space.
-3. **Run spacedepth** in plan mode. It makes the visibility graph from the DXF and writes one row of measures for each cell
-   (and, with `--geojson`, a map file for QGIS).
-4. **Colour the plan** by one measure, usually Integration [HH]: well-connected cells in warm colours, deep and secluded cells in cool ones.
-5. **Read the map against the design question.** Integration shows the places that are easy to reach and see from everywhere;
-   mean depth shows how many changes of view a place needs from the rest.
-
-Space syntax measures the *configuration* of a space, not people. Studies report that integration often goes together with
-how many people move through or stay in a place: Turner et al. (2001) found "some quantitative correspondence" between mean
-shortest path length and room occupancy in the Tate Gallery. Such results are correlations; they do not predict what one person does.
-
-## Where it can be useful
-
-- **Architecture schools and studios**: compare design options for a floor plan, find hidden or isolated rooms, and teach space syntax
-  with a small tool whose formulas are written out and checked.
-- **Game level design**: check a top-down map for chokepoints, dead ends and places that a player sees from far away, before playtests.
-- **Landscape and urban design**: study parks, plazas and campuses, where open ground makes visibility more important than corridors.
-- **Research**: a reference whose values are proved to equal their definitions, to check other tools or to compare papers.
+**Drawing a plan.** Walls are LINE, LWPOLYLINE and POLYLINE entities. Join the walls at the corners, or let them cross. Tiny gaps
+make a fill or an axial line leak out. For axial analysis, draw walls with a thickness, as closed shapes (see
+[`examples/make_floor.py`](examples/make_floor.py)): the paper's method takes away the loose ends of walls, so a free-standing
+single-line wall disappears from the axial map. spacedepth tells you how many pieces it took away.
 
 ## The measures
 
@@ -193,6 +191,84 @@ where $\sigma(i, x, j)$ is the share of the shortest paths from $i$ to $j$ that 
 
 [docs/SPEC.md](docs/SPEC.md) states each measure with its conditions ($k \ge 2$ for $MD$, $k \ge 3$ for $RA$, and so on).
 
+## A worked example
+
+A line of four cells, where each cell sees only its neighbours (`0 — 1 — 2 — 3`):
+
+| Cell | Depths to 0, 1, 2, 3 | $k$ | $TD$ | $MD$ | $L$ | $RA$ | $RRA$ | Integration [HH] |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0, 1, 2, 3 | 4 | 6 | 2 | 1.5 | 1 | 3 | 0.333 |
+| 1 | 1, 0, 1, 2 | 4 | 4 | 4/3 | 1 | 1/3 | 1 | 1 |
+
+Here $D_4 = 2\lbrace 4[\log_2 2 - 1] + 1\rbrace/(3 \cdot 2) = 1/3$. The end cell is a line in itself, so $RA = 1$, the deepest possible value.
+
+A star of five cells, where the centre sees the four others and they see only the centre:
+
+| Cell | $k$ | $TD$ | $MD$ | $RA$ | Integration [HH] |
+|---|---|---|---|---|---|
+| centre | 5 | 4 | 1 | 0 | *empty*: $1/RRA$ divides by zero |
+| leaf | 5 | 7 | 1.75 | 0.5 | 0.704 |
+
+Both tables come from `reference/spacedepth_ref.py`.
+
+## Agreement with depthmapX
+
+depthmapX is used only as a black box: its command line and its output files. No depthmapX source code was read. (The only files read were its
+README, `docs/commandline.md`, its CMake files and its regression-test configurations.)
+
+| Analysis | Compared on | Result |
+|---|---|---|
+| Visibility graph, global measures | gallery (grids 0.04 and 0.03), rect1x1, the example plan | the same cells and edges; measures within 8 × 10⁻⁸, the precision of its output |
+| Connectivity, clustering, control | gallery, both grids | the same; control within 1.5 × 10⁻⁶ (depthmapX sums in single precision) |
+| Merge links, step depth | gallery | the same |
+| All-line axial map and its measures, radius 3 included | gallery (1874 lines), rooms, turns, the example plan | the same lines; measures within 10⁻⁷ |
+
+The differences, each with its reason:
+
+| Measure | Difference | Why |
+|---|---|---|
+| Controllability | a different quantity | follows the handbook (Turner 2004, p. 16); depthmapX gives about the reciprocal ([note 5](docs/SPEC.md)) |
+| Metric shortest paths | depthmapX is up to 0.4 % longer | spacedepth finds the shortest paths, as the handbook defines them (note 9) |
+| Angular mean depth | differs | depthmapX does not document its algorithm; spacedepth follows Turner (2000) (note 10) |
+| Fewest-line map | 41 lines against 46 on gallery | spacedepth applies the conditions that the paper states fully (note 14) |
+| Choice | differs where shortest paths tie | spacedepth splits the flow between them; depthmapX takes one (note 15) |
+| Hand-drawn maps | 9 of 2204 connections on Barnsbury | line ends that miss by less than 10⁻⁹ units (note 13) |
+| Seed point near a wall | depthmapX can start behind the wall | spacedepth starts on the side of the seed (section 4.2) |
+
+Speed and memory: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
+## What is proved
+
+| Part | State |
+|---|---|
+| Step depth, from one vertex or from a set | **Proved** to be the shortest-path distance; always ends |
+| Total depth, node count, $MD$, $L$, $RA$; radius-limited $TD$ and $k$ | **Proved** equal to their definitions, as exact fractions |
+| A `Graph` always has a valid shape | **Proved** |
+| $D_k$, $RRA$, Integration [HH], control | **Proved** to never be NaN; the accuracy is tested |
+| Everything else: DXF, geometry, metric, angular, axial, command line | **Proved** free of overflow and out-of-bounds access; the results are tested |
+
+What the proofs do not cover, and what you must trust: [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+The regression tests (`python3 tests/run.py`) compare the output with stored files, byte for byte, and check facts that must be true: for example,
+that one space gives one axial map however it is drawn, and that the sum of choice is the sum of $d(i, j) - 1$.
+
+**Why Rattle?** A quiet error in a formula is easy to miss in a table of a million cells. Rattle reads like Rust, but a function can carry its
+definition as a contract, and the build fails if the code does not meet it. It was also an interesting language to try on a small real project.
+
+## Limits
+
+- **Status:** complete at v0.5 for VGA and axial analysis. Segment maps, agents, isovist polygons and a GUI are not planned
+  ([docs/ROADMAP.md](docs/ROADMAP.md)).
+- **The drawing.** An axial plan must be closed. Arcs are read as straight lines, and blocks, circles and splines are not read; spacedepth reports both.
+- **The fewest-line map** does not apply the topological-ring condition, which the paper does not define fully (note 14).
+- **Left out because no primary source could be read:** Teklenburg's integration score, entropy, radius-limited choice.
+- **Size.** The visibility graph tests each pair of cells against the walls. A few thousand cells take seconds; much finer grids take much longer.
+- **It measures space, not people.** Turner et al. (2001) found "some quantitative correspondence" between mean shortest path length and room occupancy in the
+  Tate Gallery. Such results are correlations.
+
+It can be useful in architecture schools and studios (compare options for a plan), in game level design (chokepoints, dead ends, places
+seen from far away), in landscape design, and in research as a reference with written-out definitions.
+
 ## What the papers say
 
 **Turner, Doxa, O'Sullivan and Penn (2001), *From isovists to visibility graphs*.**
@@ -221,184 +297,32 @@ spacedepth takes its formulas for $TD$, $MD$, $RA$, $D_k$ and $RRA$ from Teklenb
 Turner et al. Hillier and Hanson (1984) and Krüger (1989) are the original sources of $RA$, $RRA$ and $D_k$; they are cited here through
 Teklenburg et al., and were not read directly.
 
-## A worked example
+## Building from source
 
-A line of four cells, where each cell sees only its neighbours (`0 — 1 — 2 — 3`):
+Rattle builds and runs only on x86-64 Linux (on Windows, in WSL2; macOS is not supported). You need a checkout of Rattle and its compiler, which is
+built from source and takes several hours. `MODULE.bazel` expects the checkout at `../rattle/rattle`; change the path for yours.
 
-| Cell | Depths to 0, 1, 2, 3 | $k$ | $TD$ | $MD$ | $L$ | $RA$ | $RRA$ | Integration [HH] |
-|---|---|---|---|---|---|---|---|---|
-| 0 | 0, 1, 2, 3 | 4 | 6 | 2 | 1.5 | 1 | 3 | 0.333 |
-| 1 | 1, 0, 1, 2 | 4 | 4 | 4/3 | 1 | 1/3 | 1 | 1 |
-
-Here $D_4 = 2\lbrace 4[\log_2 2 - 1] + 1\rbrace/(3 \cdot 2) = 1/3$. The end cell is a line in itself, so $RA = 1$, the deepest possible value.
-
-A star of five cells, where the centre sees the four others and they see only the centre:
-
-| Cell | $k$ | $TD$ | $MD$ | $RA$ | Integration [HH] |
-|---|---|---|---|---|---|
-| centre | 5 | 4 | 1 | 0 | *empty*: $1/RRA$ divides by zero |
-| leaf | 5 | 7 | 1.75 | 0.5 | 0.704 |
-
-Both tables come from `reference/spacedepth_ref.py`.
-
-## Why Rattle
-
-Space syntax tools compute one number for each cell of a grid that can have a million cells, and a quiet error in a formula
-or a division by zero is easy to miss. Rattle lets the code carry its definition:
-
-- The exact part is computed as integers and fractions, and each function is proved to return the value that the specification defines.
-- Each division is proved to have a non-zero divisor, and each function is proved to stop without a panic.
-- The breadth-first search is proved to return a *breadth-first labelling*: the source has depth 0, the depths at the two ends of an edge
-  differ by at most one, and every other reached cell has a neighbour one step shallower.
-  A separate lemma ([lemmas-standalone](lemmas-standalone/src/Lib.antt)) proves that such a labelling is the shortest-path distance,
-  and that a cell with no label has no path from the source.
-
-Rattle was also interesting in itself, which is the other reason for this project:
-
-- It reads like Rust, but each function can carry a contract, and the contracts and proofs are written in AnTT, a proof assistant.
-- Its proofs are meant to reach down to the bytes of the executable on a formal model of x86 and Linux, through a verified compiler backend.
-- It is designed for proofs written with the help of AI models, which makes a small, well-defined numeric core a good first test.
-- It is a research preview: the compiler takes hours to build, the library is incomplete, and the Rattle README lists known holes.
-  spacedepth is a way to find out how far a small real project can go with it today.
-
-## Clean-room approach
-
-spacedepth is written from the papers, not from the code of other space syntax software.
-depthmapX is used only as a black box: its command line makes the graph and the reference values, and the comparison
-uses only its CSV exports. No depthmapX source code is read or copied. The only depthmapX files read are its README,
-`docs/commandline.md`, its CMake files (to build it) and its regression-test configurations (for the test plans' grid
-sizes and fill points).
-
-## Agreement with depthmapX
-
-The Rattle program (`bazel-bin/cli/spacedepth_cli`) on three plans from depthmapX 0.10.0's test data:
-
-| Plan | Cells | Node count | Mean depth | Integration [HH] |
-|---|---|---|---|---|
-| `gallery.dxf`, grid 0.04, no merge links | 4332 | equal on every cell | max rel. diff. 6.9 × 10⁻⁸ | 6.5 × 10⁻⁸ |
-| `gallery.dxf`, grid 0.03 | 7643 | equal on every cell | 7.1 × 10⁻⁸ | 6.7 × 10⁻⁸ |
-| `rect1x1.graph`, grid 0.02 | 2401 | equal on every cell | 0 | 0 |
-
-depthmapX writes these values with 8 significant digits, which explains the small differences.
-Connectivity and clustering coefficient also agree on both gallery grids; control agrees within 1.5 × 10⁻⁶,
-because depthmapX sums it in single precision. Controllability does not agree, on purpose (see [Status](#status)).
-Speed and memory: [docs/BENCHMARK.md](docs/BENCHMARK.md).
-
-## Status
-
-Complete at v0.5: visibility graph analysis (M1–M4) and axial analysis (M5). No version is released yet. The project stops here; segment maps and agents (M6–M7) are not planned. The milestones are in [docs/ROADMAP.md](docs/ROADMAP.md).
-
-| Part | State |
-|---|---|
-| Specification ([docs/SPEC.md](docs/SPEC.md)) | Written. Formulas checked against the primary sources. |
-| Reference implementation in Python | Done. Agrees with depthmapX 0.10.0. |
-| Lemma: a breadth-first labelling is the shortest-path distance | Proved in AnTT. |
-| Library core (totals, exact MD, L, RA) | Proved: `bazel build //spacedepth` passes, and a wrong body makes it fail. |
-| `Graph` type (C5) | Proved: a `Graph` can only be made in CSR form (`from_csr`, `from_edges`), and every method relies on that without checking again. |
-| CSR graph check (C5: `is_csr`) | Proved. |
-| Rattle breadth-first search (`depths`) | Proved: no out-of-bounds index, no overflow, it always ends, and each depth is the shortest-path distance (C2). |
-| Float layer (D_k, RRA, Integration [HH]) | Proved to never give a NaN. Accuracy checked by tests. |
-| Benchmark driver (`bench/`), reads CSR, prints all measures | Works. Its I/O code is not proved. |
-| Step depth from a set of cells (M2, F4) | Proved: the depth of each cell is the length of a shortest walk from the nearest source. Agrees with depthmapX's STEPDEPTH on every cell of the gallery plan. CLI: `--sources A,B,...`. |
-| Neighbourhood size, clustering coefficient, control (M2) | In the CLI; agree with depthmapX on every cell of the gallery plan (control within 1.2e-6, because depthmapX sums in single precision). Radius-limited TD and k are proved, and radius n is proved equal to the global measures. Controllability follows the definition of Turner's Depthmap 4 handbook, not depthmapX (see below). |
-| Graph from a DXF plan (M3, `plan/`) | Works: grid, flood fill and exact visibility give the same cells and edges as depthmapX on the three test plans. Proved memory-safe and free of overflow. From DXF to measures it is faster than depthmapX (3.5 s against 11.7 s on gallery), but its graph-making step alone is still about 6 times slower. Merge links (`--merge FILE`) work and agree with depthmapX. `--geojson FILE` writes the cells as polygons for QGIS. |
-| Metric analysis (M4, `--metric`) | Exact shortest metric paths (Dijkstra on integer nano-unit lengths), mean straight-line distance, point moments. The moments agree with depthmapX; depthmapX's shortest paths are up to 0.4 % longer than the true ones (SPEC.md, notes 8–9). Faster than depthmapX (18 s against 37 s on gallery, visual analysis included). |
-| Angular analysis (M4, `--angular`, `--angular-exact`) | Two methods: the exact least total turn of Turner (2000), and a fast approximation that is never below it (within 3 % on turns, 1.75 % on gallery; same ranking). The approximation takes 29.5 s on gallery against depthmapX's 60 s. |
-| Axial analysis (M5, `axial`, `axial-drawn`) | The all-line map of Penn et al. (1997), as Turner, Penn and Hillier (2005) state it, from a closed DXF plan, with exact integer geometry; or a hand-drawn axial map read from a DXF. Global and radius-3 measures on the axial graph. On gallery, rooms and turns the lines and all measures agree with depthmapX (1874 lines on gallery in 0.9 s). On the hand-drawn Barnsbury map, 2195 of 2204 connections agree; the other 9 are junctions where a line end misses or crosses another line by less than 10⁻⁹ units, below the precision of the input. `--fewest` reduces the all-line map to a fewest-line map by subset elimination with the surveillance condition, read literally from the paper (41 lines on gallery; depthmapX keeps 46, see SPEC.md, note 14). Choice (betweenness) follows Turner (2007) and splits the flow between equal shortest paths; depthmapX takes one path per pair, so the values differ where paths tie (SPEC.md, note 15). |
-| Command-line tool (`cli/`): edge list in, CSV out | Works; agrees with depthmapX on the three test plans. Its own code (parsing, building the CSR arrays, writing the file) is proved memory-safe, with no contracts. |
-| Speed and memory against depthmapX | First measurement on three plans: same results as depthmapX, 1.5 to 5.8 times faster, more memory in the driver. Not yet a like-for-like test. See [docs/BENCHMARK.md](docs/BENCHMARK.md). |
-
-What is proved, what is not, and what you must trust: [docs/VERIFICATION.md](docs/VERIFICATION.md).
-
-> [!IMPORTANT]
-> **Controllability follows the Depthmap 4 handbook, not depthmapX.** spacedepth computes
-> controllability as Turner (2004, p. 16) defines it: the number of nodes up to radius 2 divided by the
-> connectivity, both without the node itself. depthmapX's "Visual Controllability" is a different
-> number (roughly the reciprocal), so the two do not agree on this column. See [SPEC.md, note 5](docs/SPEC.md).
-
-## Layout
+```sh
+bazel build //...                                        # build everything and check every proof
+python3 tests/run.py                                     # the regression tests
+bazel-bin/cli/spacedepth_cli edges.txt out.csv           # the program
+python3 reference/spacedepth_ref.py edges.txt ref.csv    # the Python reference implementation
+python3 tools/compare.py out.csv data.csv                # compare with a depthmapX export
+```
 
 | Path | Contents |
 |---|---|
-| `docs/SPEC.md` | The specification, in ASD-STE100 Simplified Technical English |
-| `docs/ROADMAP.md` | Milestones: functional features, then non-functional requirements |
-| `spacedepth/` | The library crate: `src/` code and contracts, `specs/` definitions, `proofs/` proofs |
-| `plan/` | `spacedepth_plan`: from a DXF plan to a visibility graph (M3) |
-| `cli/` | The command-line tool, `spacedepth_cli`, built on the library |
-| `lemmas-standalone/` | AnTT lemmas that do not need the Rattle compiler |
-| `reference/` | The Python reference implementation |
-| `tools/` | Scripts that make depthmapX reference data, compare results and draw maps |
-| `examples/` | An example plan (`floor.dxf`) and the script that draws it |
-| `docs/PORTING.md` | Notes for a port to Rust: what was tested, and what to change |
+| `spacedepth/` | the library: `src/` code and contracts, `specs/` definitions, `proofs/` proofs |
+| `plan/` | `spacedepth_plan`: DXF, visibility graph, metric, angular and axial analysis |
+| `cli/`, `bench/` | the command-line tool; the benchmark driver |
+| `tests/` | regression tests, their plans and expected outputs |
+| `docs/` | [SPEC](docs/SPEC.md), [VERIFICATION](docs/VERIFICATION.md), [ROADMAP](docs/ROADMAP.md), [BENCHMARK](docs/BENCHMARK.md), [PORTING](docs/PORTING.md) (notes for a port to Rust) |
+| `reference/`, `tools/`, `examples/` | the Python reference; helper scripts; the example plan |
+| `lemmas-standalone/` | the first version of the shortest-path lemma, kept as a record |
 
-GitHub's language bar shows the Rattle files as Rust, because GitHub does not know Rattle and Rattle follows Rust's syntax
-(see `.gitattributes`). The AnTT proof files are not counted.
-
-## Building
-
-**Platforms.** Rattle builds and runs only on x86-64 Linux, so the spacedepth program does too.
-Its proofs are about how the executable behaves on a formal model of x86 and Linux, so the platform is part of what is proved.
-
-- **Linux (x86-64)**: supported.
-- **Windows**: use [WSL2](https://learn.microsoft.com/windows/wsl/install) and follow the Linux steps inside it.
-- **macOS**: not supported. A Linux virtual machine or container on an x86-64 Mac may work, but it is not tested.
-
-The Python reference implementation runs on any platform with Python 3, but it is not the verified program.
-
-spacedepth needs a checkout of Rattle and its compiler, which is built from source (several hours).
-`MODULE.bazel` expects the checkout at `../rattle/rattle`; change the path for yours.
-
-```sh
-bazel build //...                                          # build everything and check every proof
-bazel-bin/cli/spacedepth_cli edges.txt out.csv                 # the measures of each vertex
-python3 tools/compare.py out.csv data.csv                  # compare with a depthmapX export
-python3 reference/spacedepth_ref.py edges.txt ref.csv      # the Python reference implementation
-```
-
-From a plan, without depthmapX (M3):
-
-```sh
-bazel-bin/cli/spacedepth_cli plan gallery.dxf 0.04 3.1 5.6 out.csv   # DXF, grid spacing, seed point
-```
-
-The output then starts with the columns `x` and `y` of each cell centre. `--geojson OUT` also writes each cell as a
-square polygon with its measures, for QGIS; `python3 tools/svg_map.py OUT.geojson PLAN.dxf integration_hh map.svg`
-draws a map like the one at the top. `--merge LINKS` reads merge links (lines of
-`x1 y1 x2 y2`, as depthmapX writes them): each linked pair counts as one place for the global measures (Turner 2004, p. 31).
-
-Try it on the example plan (the figures above):
-
-```sh
-bazel-bin/cli/spacedepth_cli plan examples/floor.dxf 0.25 10 6 cells.csv --geojson cells.geojson
-bazel-bin/cli/spacedepth_cli axial examples/floor.dxf 10 6 lines.csv --fewest --geojson lines.geojson
-python3 tools/svg_map.py cells.geojson examples/floor.dxf integration_hh cells.svg
-```
-
-**Drawing a plan.** Draw walls with a thickness, as closed shapes (as in `examples/make_floor.py`), or join every wall end
-to another wall. The visibility graph works with any lines, but the all-line axial map takes away each wall end that no other
-wall touches (the "loose ends" of Turner 2004, p. 23), and a free-standing single-line wall then disappears from the
-axial analysis. depthmapX has the same rule.
-
-Axial maps (M5):
-
-```sh
-bazel-bin/cli/spacedepth_cli axial gallery.dxf 3 5 lines.csv --geojson lines.geojson   # all-line map from a closed plan
-bazel-bin/cli/spacedepth_cli axial gallery.dxf 3 5 fewest.csv --fewest                  # fewest-line map (subset elimination)
-bazel-bin/cli/spacedepth_cli axial-drawn map.dxf lines.csv                             # each line of the DXF is an axial line
-```
-
-Each row is one axial line: its ends `x1,y1,x2,y2`, `line_length`, the measures of the table above on the axial graph,
-and the same measures within radius 3 (`--radius R` to change it): `node_count_r3`, `total_depth_r3`, `mean_depth_r3`,
-`ra_r3`, `rra_r3`, `integration_hh_r3`; and `choice`, `choice_norm` (see [The measures](#the-measures)).
-
-`edges.txt` holds the vertex count n, then one undirected edge `a b` per line (0 ≤ a, b < n).
-`tools/convert_depthmapx.py` makes it from a depthmapX point-map export.
-The exit status is 0 for success, 2 for bad input and 1 for other errors. A failed run writes no
-output file and leaves an old one as it was.
+GitHub shows the Rattle files as Rust, because it does not know Rattle and Rattle follows Rust's syntax.
 
 ## Using the library
-
-spacedepth is a Rattle library first; the command-line tool is a thin layer over it. In another Rattle crate:
 
 ```rust
 // BUILD.bazel: deps = ["//spacedepth", "@rattle//library/std"]
@@ -410,26 +334,36 @@ let depth = graph.depths(1)?;                                     // [1, 0, 1, 2
 
 | API | What it gives |
 |---|---|
-| `Graph::from_edges(n, edges)`, `Graph::from_csr(offsets, targets)` | A graph, or `None` for bad input. The shape is proved once, here. |
-| `Graph::depths(v)`, `Graph::depths_from(sources)` | The step depth of each vertex from `v`, or from the nearest source: the shortest-path distance (proved), or `UNREACHED`. |
-| `Graph::measures(v, mark)`, `Graph::analyse()` | `Measures`: node count, TD, MD, L, RA, RRA, Integration [HH], connectivity, clustering coefficient, control, controllability. |
-| `totals`, `totals_within`, `mean_depth`, `relative_asymmetry`, `diamond`, … | The proved building blocks, for your own measures. |
+| `Graph::from_edges(n, edges)`, `Graph::from_csr(offsets, targets)` | a graph, or `None` for bad input |
+| `Graph::depths(v)`, `Graph::depths_from(sources)` | the step depth of each vertex, or `UNREACHED` |
+| `Graph::measures(v, mark)`, `Graph::measures_within(v, r)`, `Graph::analyse()` | the measures of a vertex, within a radius, or of all vertices |
+| `totals`, `mean_depth`, `relative_asymmetry`, `diamond`, … | the proved building blocks |
 
-## 한국어 메모
+## 한국어
 
-- **무엇인가요?** 공간구문론(space syntax)의 가시성 그래프 분석(VGA) 도구입니다. DXF 평면을 격자로 나누고, 각 칸이
-  다른 모든 칸에서 시선 몇 단계 만에 닿는지 계산해 깊이·평균 깊이·통합도를 냅니다. 연결도, 군집 계수, 통제도 같은
-  국소 지표와 미터 거리, 회전각(각도) 분석도 지원합니다.
-- **왜 Rattle인가요?** 계산 핵심이 정의대로 값을 낸다는 것을 컴파일러가 증명하게 하려고 썼습니다.
-  0으로 나누기, 오버플로, 범위 밖 접근이 없음도 증명 대상입니다. Rattle 자체가 흥미로운 연구용 언어라는 점도 이유입니다.
-- **수식의 출처는?** Turner 외(2001)와 Teklenburg 외(1993)의 원문을 직접 읽고 식 번호까지 대조했습니다.
-  depthmapX의 소스 코드는 보지 않았고, 결과 비교에만 썼습니다.
-- **지금 쓸 수 있나요?** 아직 개발 중입니다. Python 참조 구현은 동작하며 depthmapX와 결과가 일치합니다.
-  controllability는 depthmapX가 아니라 Turner의 Depthmap 4 핸드북(2004) 정의를 따릅니다(반경 2 이내 셀 수 ÷ 연결도, 자기 자신 제외). 그래서 이 값은 depthmapX와 다릅니다. DXF에서 가시성 그래프를 직접 만들며, 세 시험 평면에서 depthmapX와 같은 셀·간선·지표를 냅니다. 너비 우선 탐색(최단 거리)과 소수 계산 단계(NaN 없음)는 증명되었습니다. 각도 분석은 정의 그대로인 정확 방식(`--angular-exact`)과 빠른 근사(`--angular`, 정확값보다 작지 않고 오차 3% 이내)를 함께 제공합니다. 닫힌 DXF 평면에서 전체 선(all-line) 축선 지도를 만들고(`axial`), 손으로 그린 축선 지도도 읽어(`axial-drawn`) 전역·반경 3 지표를 냅니다. choice(최단 경로 매개 중심성)는 Turner(2007) 정의를 따르며, 동률인 최단 경로에는 흐름을 나눕니다. `--fewest`는 논문 문장대로 부분집합 제거와 감시 조건을 적용해 최소 선(fewest-line) 지도를 만듭니다(위상 고리 조건은 정의가 불충분해 넣지 않았고, 그래서 depthmapX와 결과가 다릅니다). 이 프로젝트는 v0.5(VGA와 축선 분석)에서 마무리합니다. 진행 상황은 [Status](#status) 표에, 전체 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
-- **윈도우에서도 되나요?** Rattle은 x86-64 리눅스 전용이라, 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 리눅스 절차대로 사용하세요.
-  증명이 리눅스와 x86의 형식 모델 위에서 이루어지기 때문에 생기는 제약입니다.
-- **어디에 쓸 수 있나요?** 건축 설계 수업과 스튜디오의 대안 비교, 게임 레벨 디자인의 동선·병목 점검, 조경과 광장 설계에 쓸 여지가 있습니다.
-  다만 공간의 구조를 재는 도구이지, 사람 한 명의 행동을 예측하는 도구는 아닙니다.
+건물 평면(DXF)을 읽어 공간의 구조를 재는 공간구문론(space syntax) 분석 도구입니다. 가시성 그래프 분석(VGA)과 축선(axial) 분석을 하고,
+결과를 CSV와 GeoJSON으로 냅니다.
+
+**바로 써 보기.** [Releases](https://github.com/ReuHomi/spacedepth/releases)에서 압축 파일을 받아 풀면 됩니다. 실행 파일 하나로 되어 있어
+따로 설치할 것이 없습니다. 리눅스용이므로 윈도우에서는 [WSL2](https://learn.microsoft.com/ko-kr/windows/wsl/install) 안에서 실행하세요. 명령은 위의
+[Quick start](#quick-start)에 있습니다.
+
+**할 수 있는 일**
+
+- 평면을 격자로 나누고, 각 칸에서 다른 칸까지 시선이 몇 번 꺾이는지 세어 깊이와 통합도를 계산합니다.
+- 연결도, 군집 계수, 통제도 같은 국소 지표와 미터 거리, 회전각을 계산합니다.
+- 닫힌 평면에서 전체 선(all-line) 축선 지도와 최소 선(fewest-line) 지도를 만들고, 손으로 그린 축선 지도도 분석합니다.
+
+**믿을 수 있나요?** 수식은 모두 논문 원문을 읽고 옮겼으며 출처를 [명세](docs/SPEC.md)에 적었습니다. 핵심 계산이 정의와 같다는 것은 Rattle 컴파일러가
+증명합니다. depthmapX와도 비교했는데, 격자, 축선, 주요 지표가 일치합니다. 일부러 다르게 둔 지표와 그 이유는
+[비교표](#agreement-with-depthmapx)에 있습니다.
+
+**알아 둘 점**
+
+- 도면의 벽은 모서리에서 만나거나 서로 교차해야 합니다. 축선 분석을 하려면 벽을 두께가 있는 닫힌 도형으로 그리세요.
+- 호는 직선으로 읽고, 블록과 원은 읽지 않습니다. 이런 요소가 있으면 알려 줍니다.
+- 사람의 행동을 예측하는 도구가 아니라 공간의 구조를 재는 도구입니다.
+- VGA와 축선 분석까지 v0.5에서 완성했습니다. 세그먼트 지도와 보행자 시뮬레이션은 만들 계획이 없습니다.
 
 ## References
 

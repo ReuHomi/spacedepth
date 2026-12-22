@@ -31,7 +31,7 @@ All functions are `#[total]`: each one returns, and no input that meets its `req
 | `depths_from` (F4) | `is_csr`, fewer than 2^32 offsets, every source a vertex | one depth for each vertex; `specs.IsMultiBfsLabel` (every source 0, only sources 0, edges and parents as in C2); each reached depth below the vertex count | source depth 1 in place of 0: fails |
 | `indices_below` | — | true exactly when each index < n | — |
 | `Graph` (type) | — | ghost fields: `is_csr offsets targets`, fewer than 2^32 offsets and targets; proved where each `Graph` is made | — |
-| `Graph::from_csr`, `Graph::from_edges` | — | `Some` only for a graph in CSR form; total, no panic | — |
+| `Graph::from_csr`, `Graph::from_edges` | — | `Some` only for a graph in CSR form; total, no panic. That `from_edges` takes out repeated edges and self-loops is tested, not proved | — |
 | `Graph::depths`, `measures`, `analyse` | — | total, no panic; the `requires` of the functions they call are proved from the ghost fields | — |
 
 `proofs/Radius.antt` proves that radius n (r = UNREACHED − 1) gives the global TD and k
@@ -63,7 +63,7 @@ each loop ends (each has a measure), and the counter `left` is the number of unr
 | Claim | Where it will be | State |
 |---|---|---|
 | How close the floats are to the exact values | float layer | Not proved; checked by tests against the Python reference and depthmapX. |
-| The plan crate (`plan/`): DXF reading, the visibility graph, metric and angular analysis, the axial map, the fewest-line map, choice | `plan/` | Proved memory-safe and free of overflow, with exact integer geometry where the text says so; no contracts on the results. Checked against depthmapX and independent Python code (SPEC.md, notes 7–15). |
+| The plan crate (`plan/`): DXF reading, the visibility graph, metric and angular analysis, the axial map, the fewest-line map, choice | `plan/` | Proved memory-safe and free of overflow, with exact integer geometry where the text says so; no contracts on the results. Checked against depthmapX and independent Python code (SPEC.md, notes 7–17), and by the regression tests in `tests/`. |
 | The command-line tool's own code (parsing, building CSR, writing the file) | `cli/` | Proved memory-safe and free of overflow by Rattle, with no contracts. The CSR arrays it builds are checked at run time by the proved `is_csr`. |
 
 ## 3. Axioms

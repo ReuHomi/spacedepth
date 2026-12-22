@@ -346,6 +346,29 @@ fn geojson_text(table: &str, points: &[spacedepth_plan::Point], half: i64) -> St
     out
 }
 
+/// Reads the walls of a DXF file, and tells the user what it did not read as it is drawn.
+#[unconfined]
+fn read_drawing(path: &str) -> Result<spacedepth_plan::Drawing, u8> {
+    let Ok(bytes) = fs::read(path) else {
+        complain("cannot read the plan file");
+        return Err(FAILED);
+    };
+    let Some(drawing) = spacedepth_plan::read_dxf(&bytes) else {
+        complain("the plan is not a whole DXF file that spacedepth can read (LINE, LWPOLYLINE, POLYLINE)");
+        return Err(BAD_INPUT);
+    };
+    if drawing.other_entities > 0 {
+        complain(&format!("note: {} entities that are not lines or polylines were not read", drawing.other_entities));
+    }
+    if drawing.sheet_entities > 0 {
+        complain(&format!("note: {} lines or polylines on a layout sheet (paper space) were not read", drawing.sheet_entities));
+    }
+    if drawing.arcs > 0 {
+        complain(&format!("note: {} arcs in polylines were read as straight lines between their ends", drawing.arcs));
+    }
+    Ok(drawing)
+}
+
 const USAGE: &str = "usage: spacedepth_cli EDGES OUT_CSV [--sources A,B,...]\n       spacedepth_cli plan PLAN_DXF GRID SEED_X SEED_Y OUT_CSV [--sources A,B,...] [--merge LINKS] [--geojson OUT_GEOJSON] [--metric] [--angular | --angular-exact]\n       spacedepth_cli axial PLAN_DXF SEED_X SEED_Y OUT_CSV [--fewest] [--radius R] [--geojson OUT_GEOJSON]\n       spacedepth_cli axial-drawn AXIAL_DXF OUT_CSV [--radius R] [--geojson OUT_GEOJSON]";
 
 /// The edge-list mode.
@@ -376,6 +399,10 @@ fn run_edges(input: &str, output: &str) -> u8 {
         complain(USAGE);
         return BAD_INPUT;
     };
+    if env::args().nth(5).is_some() {
+        complain(USAGE);
+        return BAD_INPUT;
+    }
     write_table(&graph, None, sources, None, output, None, 0, false, 0)
 }
 
@@ -387,17 +414,10 @@ fn run_plan() -> u8 {
         complain(USAGE);
         return BAD_INPUT;
     };
-    let Ok(bytes) = fs::read(&path) else {
-        complain("cannot read the plan file");
-        return FAILED;
+    let drawing = match read_drawing(&path) {
+        Ok(d) => d,
+        Err(status) => return status,
     };
-    let Some(drawing) = spacedepth_plan::read_dxf(&bytes) else {
-        complain("the plan is not a DXF file that spacedepth can read (LINE, LWPOLYLINE, POLYLINE)");
-        return BAD_INPUT;
-    };
-    if drawing.other_entities > 0 {
-        complain(&format!("note: {} entities that are not lines or polylines were not read", drawing.other_entities));
-    }
     let (Some(spacing), Some(x), Some(y)) = (spacedepth_plan::nano(grid_text.as_bytes()), spacedepth_plan::nano(sx.as_bytes()), spacedepth_plan::nano(sy.as_bytes())) else {
         complain("GRID, SEED_X and SEED_Y must be decimal numbers");
         return BAD_INPUT;
@@ -411,9 +431,12 @@ fn run_plan() -> u8 {
         return BAD_INPUT;
     };
     let Some(cells) = spacedepth_plan::fill(&drawing.walls, &grid, seed) else {
-        complain("the seed point is outside the grid");
+        complain("the seed point is outside the grid, or it sees no cell centre because it is on a wall or the grid is too coarse");
         return BAD_INPUT;
     };
+    if cells.iter().any(|&k| grid.on_edge(k)) {
+        complain("note: the filled space goes out of the plan, through a gap in the walls or from a seed point outside them");
+    }
     let mut points: Vec<spacedepth_plan::Point> = Vec::new();
     for &k in &cells {
         let Some(p) = grid.centre(k) else {
@@ -568,17 +591,10 @@ fn run_axial(drawn: bool) -> u8 {
         }
         at = at.saturating_add(2);
     }
-    let Ok(bytes) = fs::read(&path) else {
-        complain("cannot read the plan file");
-        return FAILED;
+    let drawing = match read_drawing(&path) {
+        Ok(d) => d,
+        Err(status) => return status,
     };
-    let Some(drawing) = spacedepth_plan::read_dxf(&bytes) else {
-        complain("the plan is not a DXF file that spacedepth can read (LINE, LWPOLYLINE, POLYLINE)");
-        return BAD_INPUT;
-    };
-    if drawing.other_entities > 0 {
-        complain(&format!("note: {} entities that are not lines or polylines were not read", drawing.other_entities));
-    }
     let mut ends: Vec<((i64, i64), (i64, i64))> = Vec::new();
     let edges = if drawn {
         for w in &drawing.walls {
@@ -604,6 +620,13 @@ fn run_axial(drawn: bool) -> u8 {
             complain("no all-line map: the seed must be in open space that a closed boundary encloses, with a corner in sight");
             return BAD_INPUT;
         };
+        if map.lines.is_empty() {
+            complain("the all-line map has no line: the seed is outside the plan, or no two corners of its space give a line");
+            return BAD_INPUT;
+        }
+        if map.plan.loose > 0 {
+            complain(&format!("note: {} pieces of wall with a loose end were taken away (docs/SPEC.md, 4.5)", map.plan.loose));
+        }
         // The lines that are kept, and the number of each in the output (or u32::MAX).
         let kept: Vec<usize> = if fewest {
             match spacedepth_plan::axial::fewest_lines(&map) {

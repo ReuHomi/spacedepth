@@ -196,14 +196,23 @@ pub enum End {
 }
 
 /// The walls as a planar arrangement: corners, and walls between corners, with the walls at each
-/// corner in counter-clockwise order. Each wall is split at each corner inside it, overlapping
-/// pieces are kept once, and loose ends are taken away.
+/// corner in counter-clockwise order. Each wall is split at each corner inside it and where another wall
+/// crosses it, overlapping pieces are kept once, and loose ends are taken away.
 #[derive(Drop)]
 pub struct Plan {
     corners: Vec<Point>,
     walls: Vec<(usize, usize)>,
     offsets: Vec<usize>,
-    around: Vec<usize>,
+    /// The direction of the wall in each slot, away from its corner. The slots of corner v are
+    /// offsets[v] .. offsets[v + 1].
+    headings: Vec<(i128, i128)>,
+    /// The walls of the drawing (their two ends).
+    drawn: Vec<(Point, Point)>,
+    /// For each corner that is a crossing of walls rounded to a nano-unit, the walls that cross there;
+    /// nothing for a corner that is exact.
+    rounded: Vec<Vec<usize>>,
+    /// The number of wall pieces with a loose end that were taken away.
+    pub loose: usize,
 }
 
 /// An axial line: the line through two corners, from where it stops past the first to where it
@@ -231,14 +240,64 @@ fn find(keys: &[(i64, i64)], p: Point) -> Option<usize> {
     keys.binary_search(&(p.x, p.y)).ok()
 }
 
+/// The point where the insides of two walls cross, rounded to the nearest nano-unit, and whether it is
+/// exact. The inner None means that they do not cross; the outer None, that a number is out of range.
+fn crossing(p: Point, q: Point, a: Point, b: Point) -> Option<Option<(Point, bool)>> {
+    let (plx, phx) = if p.x <= q.x { (p.x, q.x) } else { (q.x, p.x) };
+    let (ply, phy) = if p.y <= q.y { (p.y, q.y) } else { (q.y, p.y) };
+    let (alx, ahx) = if a.x <= b.x { (a.x, b.x) } else { (b.x, a.x) };
+    let (aly, ahy) = if a.y <= b.y { (a.y, b.y) } else { (b.y, a.y) };
+    if phx < alx || ahx < plx || phy < aly || ahy < ply {
+        return Some(None);
+    }
+    let (o1, o2) = (orient(p, q, a), orient(p, q, b));
+    let (o3, o4) = (orient(a, b, p), orient(a, b, q));
+    if o1 == 0 || o2 == 0 || o3 == 0 || o4 == 0 || o1 == o2 || o3 == o4 {
+        return Some(None);
+    }
+    let c = diff(q, p);
+    let e = diff(b, a);
+    let t = ratio(cross(diff(a, p), e)?, cross(c, e)?)?;
+    let (x, y) = at(p, c, t)?;
+    let r = Point::new(x, y)?;
+    Some(Some((r, orient(p, q, r) == 0 && orient(a, b, r) == 0)))
+}
+
 impl Plan {
     pub fn corner(&self, k: usize) -> Option<Point> {
         self.corners.get(k).copied()
     }
 
     fn direction(&self, v: usize, slot: usize) -> Option<(i128, i128)> {
-        let u = *self.around.get(slot)?;
-        Some(diff(self.corner(u)?, self.corner(v)?))
+        if slot < *self.offsets.get(v)? {
+            return None;
+        }
+        self.headings.get(slot).copied()
+    }
+
+    /// Do two corners lie along one wall of the drawing, or along two walls on one line, where at least
+    /// one of them is a rounded crossing? The line between them is then along the wall, but the
+    /// rounding can put it just beside the wall. (For exact corners, `wedge` finds this itself.)
+    fn along_wall(&self, p: usize, q: usize) -> Option<bool> {
+        let (rp, rq) = (self.rounded.get(p)?, self.rounded.get(q)?);
+        if rp.is_empty() && rq.is_empty() {
+            return Some(false);
+        }
+        let (walls, other) = if rp.is_empty() { (rq, p) } else { (rp, q) };
+        let point = self.corner(other)?;
+        for &i in walls {
+            let (a, b) = *self.drawn.get(i)?;
+            if orient(a, b, point) == 0 {
+                return Some(true);
+            }
+            for &j in self.rounded.get(other)? {
+                let (c, d) = *self.drawn.get(j)?;
+                if i == j || (orient(a, b, c) == 0 && orient(a, b, d) == 0) {
+                    return Some(true);
+                }
+            }
+        }
+        Some(false)
     }
 
     fn slots(&self, v: usize) -> Option<(usize, usize)> {
@@ -254,13 +313,32 @@ impl Plan {
     pub fn new(drawn: &[Wall]) -> Option<Plan> {
         let mut keys: Vec<(i64, i64)> = Vec::new();
         let mut points: Vec<Point> = Vec::new();
+        let mut segments: Vec<(Point, Point)> = Vec::new();
         for w in drawn {
             if !same_point(w.a, w.b) {
                 keys.push((w.a.x, w.a.y));
                 keys.push((w.b.x, w.b.y));
                 points.push(w.a);
                 points.push(w.b);
+                segments.push((w.a, w.b));
             }
+        }
+        // Two walls that cross make a corner where they cross: (first wall, second wall, point, exact).
+        let mut crossings: Vec<(usize, usize, Point, bool)> = Vec::new();
+        let mut i = 0;
+        while i < segments.len() {
+            let (p, q) = segments[i];
+            let mut j = i + 1;
+            while j < segments.len() {
+                let (a, b) = segments[j];
+                if let Some((r, exact)) = crossing(p, q, a, b)? {
+                    keys.push((r.x, r.y));
+                    points.push(r);
+                    crossings.push((i, j, r, exact));
+                }
+                j += 1;
+            }
+            i += 1;
         }
         keys.sort_unstable();
         keys.dedup();
@@ -277,54 +355,90 @@ impl Plan {
         if corners.len() != keys.len() || corners.is_empty() {
             return None;
         }
-        // Split each wall at the corners inside it.
-        let mut pieces: Vec<(usize, usize)> = Vec::new();
-        for w in drawn {
-            if same_point(w.a, w.b) {
-                continue;
+        let mut rounded: Vec<Vec<usize>> = Vec::new();
+        while rounded.len() < corners.len() {
+            rounded.push(Vec::new());
+        }
+        // The corners where each wall crosses others.
+        let mut crossed: Vec<Vec<usize>> = Vec::new();
+        while crossed.len() < segments.len() {
+            crossed.push(Vec::new());
+        }
+        for &(i, j, r, exact) in &crossings {
+            let k = find(&keys, r)?;
+            crossed.get_mut(i)?.push(k);
+            crossed.get_mut(j)?.push(k);
+            if !exact {
+                let walls_here = rounded.get_mut(k)?;
+                walls_here.push(i);
+                walls_here.push(j);
             }
-            let a = find(&keys, w.a)?;
-            let b = find(&keys, w.b)?;
-            let along = diff(w.b, w.a);
+        }
+        // Split each wall at the corners inside it. A piece is (corner, corner, wall of the drawing).
+        let mut split: Vec<(usize, usize, usize)> = Vec::new();
+        let mut number = 0;
+        while number < segments.len() {
+            let (wa, wb) = segments[number];
+            let a = find(&keys, wa)?;
+            let b = find(&keys, wb)?;
+            let along = diff(wb, wa);
             let length = dot(along, along)?;
             let mut inside_wall: Vec<(i128, usize)> = Vec::new();
             let mut k = 0;
             while k < corners.len() {
                 let r = corners[k];
-                if k != a && k != b && orient(w.a, w.b, r) == 0 {
-                    let t = dot(diff(r, w.a), along)?;
+                if k != a && k != b && orient(wa, wb, r) == 0 {
+                    let t = dot(diff(r, wa), along)?;
                     if t > 0 && t < length {
                         inside_wall.push((t, k));
                     }
                 }
                 k += 1;
             }
+            for &k in crossed.get(number)? {
+                // A crossing within the rounding of an end of the wall is that end.
+                if k != a && k != b {
+                    inside_wall.push((dot(diff(*corners.get(k)?, wa), along)?, k));
+                }
+            }
             inside_wall.sort_unstable();
+            inside_wall.dedup();
             let mut previous = a;
             for &(_, k) in &inside_wall {
-                pieces.push(if previous < k { (previous, k) } else { (k, previous) });
+                split.push(if previous < k { (previous, k, number) } else { (k, previous, number) });
                 previous = k;
             }
-            pieces.push(if previous < b { (previous, b) } else { (b, previous) });
+            split.push(if previous < b { (previous, b, number) } else { (b, previous, number) });
+            number += 1;
         }
-        pieces.sort_unstable();
-        pieces.dedup();
+        split.sort_unstable();
+        let mut pieces: Vec<(usize, usize, usize)> = Vec::new();
+        for &(a, b, wall) in &split {
+            let known = match pieces.last() {
+                Some(&(c, d, _)) => a == c && b == d,
+                None => false,
+            };
+            if !known {
+                pieces.push((a, b, wall));
+            }
+        }
+        let whole = pieces.len();
         // Take away loose ends: a piece with a corner that no other piece touches, until none is left.
         loop {
             let mut degree: Vec<usize> = Vec::new();
             while degree.len() < corners.len() {
                 degree.push(0);
             }
-            for &(a, b) in &pieces {
+            for &(a, b, _) in &pieces {
                 if a < degree.len() && b < degree.len() {
                     degree[a] = degree[a].saturating_add(1);
                     degree[b] = degree[b].saturating_add(1);
                 }
             }
-            let mut kept: Vec<(usize, usize)> = Vec::new();
-            for &(a, b) in &pieces {
+            let mut kept: Vec<(usize, usize, usize)> = Vec::new();
+            for &(a, b, wall) in &pieces {
                 if a < degree.len() && b < degree.len() && degree[a] > 1 && degree[b] > 1 {
-                    kept.push((a, b));
+                    kept.push((a, b, wall));
                 }
             }
             if kept.len() == pieces.len() {
@@ -332,32 +446,43 @@ impl Plan {
             }
             pieces = kept;
         }
-        // The walls at each corner, counter-clockwise.
-        let mut lists: Vec<Vec<usize>> = Vec::new();
+        // The walls at each corner, counter-clockwise, each with its direction.
+        let mut walls: Vec<(usize, usize)> = Vec::new();
+        let mut lists: Vec<Vec<(i128, i128)>> = Vec::new();
         while lists.len() < corners.len() {
             lists.push(Vec::new());
         }
-        for &(a, b) in &pieces {
+        for &(a, b, wall) in &pieces {
+            walls.push((a, b));
             if a < lists.len() && b < lists.len() {
-                lists[a].push(b);
-                lists[b].push(a);
+                let mut heading = diff(*corners.get(b)?, *corners.get(a)?);
+                if !rounded.get(a)?.is_empty() || !rounded.get(b)?.is_empty() {
+                    // The direction of the wall as drawn, not that of the piece between rounded ends.
+                    let (wa, wb) = *segments.get(wall)?;
+                    let along = diff(wb, wa);
+                    let same_way = dot(heading, along)?;
+                    if same_way > 0 {
+                        heading = along;
+                    } else if same_way < 0 {
+                        heading = negate(along)?;
+                    }
+                }
+                lists[a].push(heading);
+                lists[b].push(negate(heading)?);
             }
         }
         let mut offsets: Vec<usize> = Vec::new();
-        let mut around: Vec<usize> = Vec::new();
+        let mut headings: Vec<(i128, i128)> = Vec::new();
         let mut v = 0;
         while v < lists.len() {
-            offsets.push(around.len());
-            let here = *corners.get(v)?;
+            offsets.push(headings.len());
             let list = &mut lists[v];
             // Insertion sort by angle; a corner has few walls.
             let mut i = 1;
             while i < list.len() {
                 let mut j = i;
                 while j > 0 && j < list.len() {
-                    let p = *corners.get(list[j - 1])?;
-                    let q = *corners.get(list[j])?;
-                    if before(diff(q, here), diff(p, here))? {
+                    if before(list[j], list[j - 1])? {
                         let t = list[j - 1];
                         list[j - 1] = list[j];
                         list[j] = t;
@@ -368,13 +493,14 @@ impl Plan {
                 }
                 i += 1;
             }
-            for &u in list.iter() {
-                around.push(u);
+            for &heading in list.iter() {
+                headings.push(heading);
             }
             v += 1;
         }
-        offsets.push(around.len());
-        Some(Plan { corners, walls: pieces, offsets, around })
+        offsets.push(headings.len());
+        let loose = whole.saturating_sub(walls.len());
+        Some(Plan { corners, walls, offsets, headings, drawn: segments, rounded, loose })
     }
 
     /// The number of walls at corner v.
@@ -685,7 +811,7 @@ pub fn all_lines(drawn: &[Wall], seed: Point) -> Option<AllLines> {
         let pp = plan.corner(p)?;
         let mut q = 0;
         while q < n {
-            if q != p && plan.degree(q)? > 0 {
+            if q != p && plan.degree(q)? > 0 && !plan.along_wall(p, q)? {
                 let qq = plan.corner(q)?;
                 let d = diff(qq, pp);
                 if plan.wedge(p, d)? == w {

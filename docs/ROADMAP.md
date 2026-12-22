@@ -103,6 +103,9 @@ a proof that the approximate angular depth is never below the exact one.
 3. Axial integration (the measures of M1 on the axial graph) and local integration (radius 3). **Done**, also for hand-drawn
    axial maps (`axial-drawn`). Choice (betweenness), from Turner (2007): **Done** (SPEC.md, note 15).
 
+**v0.5.1 (2026-12-22)** corrects faults in the reading of plans and edge lists (SPEC.md, notes 16–17) and adds the regression
+tests in `tests/`. It is the first release.
+
 **The project stops at v0.5 (owner's decision, 2026-12-20).** spacedepth is complete as a library for visibility graph
 analysis and axial analysis. M6–M8 below stay as a record of possible future work; they are not planned.
 
